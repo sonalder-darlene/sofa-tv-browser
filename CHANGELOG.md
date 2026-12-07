@@ -17,6 +17,9 @@
   at the top right. A short press of OK now brings up the controls when you let go, not when you press. It does
   nothing on a paused video, with the controls already up, or on a live stream, and it does not work with TalkBack
   on, where TalkBack takes the OK key itself.
+- **A word when a video won't load.** When a video in full screen stays stuck loading for 15 seconds, a line says
+  so ("The video is still loading. The site may be slow or out of reach."), and TalkBack reads it, instead of a
+  silent black screen. It goes as soon as the video moves.
 
 ## 1.3.1 (2026-11-23)
 

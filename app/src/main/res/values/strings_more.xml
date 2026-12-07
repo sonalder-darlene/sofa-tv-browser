@@ -431,4 +431,7 @@
 
     <!-- Fullscreen video: shown while OK is held, %1$s is the speed as the bar shows it ("2x") -->
     <string name="playing_fast">Playing at %1$s</string>
+
+    <!-- Fullscreen video: the video should play but hasn't moved for 15 s; stays until it moves, an error, or fullscreen ends -->
+    <string name="video_still_loading">The video is still loading. The site may be slow or out of reach.</string>
 </resources>

@@ -936,19 +936,44 @@ class FullscreenLayer(context: Context, val bar: VideoBar) : FrameLayout(context
         gravity = Gravity.CENTER
         visibility = GONE
     }
-    private val hideNotice = Runnable { notice.visibility = GONE }
+    /** A timed [notice] is up: a lasting one ([lastingNotice]) waits under it. */
+    private var timed = false
+    /** The notice that stays until taken away ([lastingNotice]); null when there is none. */
+    private var lasting: String? = null
+    private val hideNotice = Runnable {
+        timed = false
+        lasting?.let(::showNotice) ?: run { notice.visibility = GONE }
+    }
 
     init {
         // Said as it shows: it is there instead of a toast, which a screen reader would have said too.
         A11y.announced(notice)
     }
 
+    private fun showNotice(text: String) {
+        notice.visibility = VISIBLE
+        // Set once it shows, so the screen reader's live region hears a change even when the text is the last one's.
+        notice.text = ""
+        notice.text = text
+    }
+
     /** Shows [text] over the video for a few seconds, more for a longer text ([NoticeTime]). */
     fun notice(text: String) {
-        notice.text = text
-        notice.visibility = VISIBLE
+        timed = true
+        showNotice(text)
         notice.removeCallbacks(hideNotice)
         notice.postDelayed(hideNotice, NoticeTime.ms(text))
+    }
+
+    /**
+     * A notice that stays until [text] is null (the video still loading). A timed [notice] goes over it, and it comes
+     * back after that one, if still wanted.
+     */
+    fun lastingNotice(text: String?) {
+        if (text == lasting) return
+        lasting = text
+        if (timed) return
+        if (text == null) notice.visibility = GONE else showNotice(text)
     }
 
     /** "Playing at 2x", top right, while OK is held ([HoldFast]): the bar is hidden then, and the sign is all there is. */
@@ -1024,6 +1049,8 @@ class FullscreenLayer(context: Context, val bar: VideoBar) : FrameLayout(context
         info.visibility = GONE
         notice.removeCallbacks(hideNotice)
         notice.visibility = GONE
+        timed = false
+        lasting = null
         pointer.cursorEnabled = false
         pointer.removeAllViews()
         visibility = GONE

@@ -18,6 +18,7 @@ import app.sofabrowser.browser.VideoBar
 import app.sofabrowser.browser.VideoInfo
 import app.sofabrowser.browser.VideoRelay
 import app.sofabrowser.browser.VideoState
+import app.sofabrowser.player.StillLoading
 import app.sofabrowser.resumeStore
 
 /**
@@ -71,6 +72,9 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
         page.visibility = View.INVISIBLE
         fullscreen.postDelayed({ VideoRelay.send(s.web, "watch") }, 300)
         fullscreen.bar.show()
+        stillLoading.pageShown(SystemClock.uptimeMillis())
+        stillLoadingShown = false
+        checkStillLoading()
     }
 
     /** Fullscreen ended: the page shows again. */
@@ -80,6 +84,7 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
         takeover.leaveFullscreen()
         VideoRelay.send(s.web, "unwatch")
         refreshMatch.reset()
+        fullscreen.removeCallbacks(stillLoadingCheck)
         fullscreen.detach()
         callback = null
         page.visibility = View.VISIBLE
@@ -219,6 +224,41 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
         }
         if (event.action == KeyEvent.ACTION_DOWN) command(cmd.first, cmd.second)
         return true
+    }
+
+    // "Still loading": StillLoading has the rules, checked once a second in fullscreen.
+
+    private val stillLoading = StillLoading()
+    private var stillLoadingShown = false
+    private val stillLoadingCheck = Runnable { checkStillLoading() }
+
+    /** Sofa Player buffers ([loading]: it starts, seeks or ran out of data), or plays on. */
+    fun playerLoading(loading: Boolean) {
+        if (loading) stillLoading.playerLoading(SystemClock.uptimeMillis()) else { stillLoading.playerMoving(); checkStillLoading() }
+    }
+
+    /** Sofa Player stopped; [pageBack]: it was on the screen, and the page's video is again. */
+    fun playerStopped(pageBack: Boolean) {
+        stillLoading.playerMoving()
+        if (pageBack) stillLoading.pageShown(SystemClock.uptimeMillis())
+        checkStillLoading()
+    }
+
+    private fun checkStillLoading() {
+        fullscreen.removeCallbacks(stillLoadingCheck)
+        if (!shown) return
+        val now = SystemClock.uptimeMillis()
+        // Out of sight or in a corner the page's video may not report; back in full view, it gets the whole delay again.
+        val away = !s.started || s.inPip
+        if (away) stillLoading.pageShown(now)
+        val show = !away && stillLoading.shows(now, takeover.on, state?.paused, stateAt)
+        if (show != stillLoadingShown) {
+            stillLoadingShown = show
+            if (show) streamLog("Still loading: ${if (takeover.on) "Sofa Player has been buffering" else "the page's video hasn't moved"} " +
+                "for ${StillLoading.AFTER_MS / 1000} s")
+            fullscreen.lastingNotice(if (show) activity.getString(R.string.video_still_loading) else null)
+        }
+        fullscreen.postDelayed(stillLoadingCheck, 1000)
     }
 
     // Resume: where long films were left, on this device only (ResumeStore has the rules).

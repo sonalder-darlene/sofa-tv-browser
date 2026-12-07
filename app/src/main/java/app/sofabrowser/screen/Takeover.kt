@@ -292,6 +292,8 @@ class Takeover(private val s: Screen, private val video: VideoSession) {
             if (on) backToPage(play = true, before = END_FOR_PAGE_S)
         }
 
+        override fun onLoading(loading: Boolean) = video.playerLoading(loading)
+
         override fun onError(reason: String, detail: String?, ready: Boolean) {
             streamLog("Sofa Player failed: $reason ${detail.orEmpty()}")
             // "ERROR_CODE_DECODER_INIT_FAILED" as "decoder init failed", with the picture and decoder when one failed
@@ -408,6 +410,7 @@ class Takeover(private val s: Screen, private val video: VideoSession) {
         swapToken++
         playing = false
         player.release()
+        video.playerStopped(pageBack = wasOn)
         fullscreen.removePlayer()
         s.applyKeepAwake()
         val rested = pageRested

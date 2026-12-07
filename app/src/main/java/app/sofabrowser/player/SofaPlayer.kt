@@ -92,6 +92,8 @@ class SofaPlayer(private val context: Context, private val listener: Listener) {
         fun onMeasuredFrameRate(fps: Double?, belowTop: Boolean)
         /** The video played to its end. */
         fun onEnded()
+        /** True while Media3 buffers (as it starts, after a seek, or when the data stops coming): see [StillLoading]. */
+        fun onLoading(loading: Boolean)
         /** A quality, subtitles or sound was picked in the menu: [choices] are all of them, for the next videos. */
         fun onChoicesChanged(choices: PlayerChoices)
     }
@@ -489,6 +491,7 @@ class SofaPlayer(private val context: Context, private val listener: Listener) {
                 listener.onReady()
             }
             if (state == Player.STATE_ENDED) listener.onEnded()
+            listener.onLoading(state == Player.STATE_BUFFERING)
             main.post(report)
         }
 
