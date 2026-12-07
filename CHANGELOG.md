@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**Scrolling**
+
+- **Channel+/− and Page Up/Down scroll wherever the pointer is**, and so does a game pad's L2/R2. Before, they did
+  nothing with the pointer near the top or bottom of the screen, and a quarter of each press was lost in the middle.
+  The right stick and scroll mode no longer stop near the edges either. A press now scrolls the same distance
+  everywhere, a little more than before. A scrolling panel that sits at the very top or bottom edge of the screen
+  may now scroll the page instead of itself.
+
 ## 1.3.1 (2026-11-23)
 
 **Bookmark folders**

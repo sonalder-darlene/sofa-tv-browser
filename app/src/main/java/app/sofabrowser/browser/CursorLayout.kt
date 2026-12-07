@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PointF
-import android.graphics.RectF
 import android.os.SystemClock
 import android.view.Choreographer
 import android.view.KeyEvent
@@ -66,10 +65,15 @@ class CursorLayout(context: Context) : FrameLayout(context) {
     private var touchDown = false
     private var touchDownTime = 0L
 
-    private var dragging = false
-    private val dragPos = PointF()
     private var dragDownTime = 0L
-    private val dragRect = RectF()
+    private val drag = FingerDrag(object : FingerDrag.Finger {
+        override fun down(x: Float, y: Float) {
+            dragDownTime = SystemClock.uptimeMillis()
+            sendTouch(MotionEvent.ACTION_DOWN, dragDownTime, x, y)
+        }
+        override fun move(x: Float, y: Float) = sendTouch(MotionEvent.ACTION_MOVE, dragDownTime, x, y)
+        override fun lift(x: Float, y: Float) = sendTouch(MotionEvent.ACTION_CANCEL, dragDownTime, x, y)
+    })
 
     /** Remaining distance of a page scroll (CH+/CH-) still to be animated, in px. */
     private var pendingScrollY = 0f
@@ -104,7 +108,7 @@ class CursorLayout(context: Context) : FrameLayout(context) {
         super.onSizeChanged(nw, nh, ow, oh)
         if (ow == 0 || oh == 0) pos.set(nw / 2f, nh / 2f) else pos.set(pos.x * nw / ow, pos.y * nh / oh)
         val inset = min(nw, nh) * 0.25f
-        dragRect.set(inset, inset, nw - inset, nh - inset)
+        drag.setBounds(inset, inset, nw - inset, nh - inset)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -226,8 +230,8 @@ class CursorLayout(context: Context) : FrameLayout(context) {
 
     /** Smoothly scrolls the content under the pointer by [pages] screen heights (negative = up). */
     fun scrollPages(pages: Float) {
-        // A full screen height of drag; touch slop and re-grabs eat ~15%, leaving a page with some overlap.
-        pendingScrollY += pages * h
+        // Most of a screen, as desktop browsers page, so a line or two stays in sight.
+        pendingScrollY += pages * h * PAGE_SHARE
         start()
     }
 
@@ -299,35 +303,10 @@ class CursorLayout(context: Context) : FrameLayout(context) {
         }
     }
 
-    /**
-     * Scrolls whatever is under the drag point by ([dx], [dy]) using a synthetic finger drag. The finger moves
-     * against the scroll direction and is re-grabbed (with CANCEL, so there is no fling) when it would leave the
-     * inner rectangle.
-     */
-    private fun dragScroll(dx: Float, dy: Float) {
-        val now = SystemClock.uptimeMillis()
-        if (!dragging) {
-            dragPos.set(pos.x.coerceIn(dragRect.left + 1, dragRect.right - 1), pos.y.coerceIn(dragRect.top + 1, dragRect.bottom - 1))
-            dragDownTime = now
-            sendTouch(MotionEvent.ACTION_DOWN, dragDownTime, dragPos.x, dragPos.y)
-            dragging = true
-        }
-        val nx = dragPos.x - dx
-        val ny = dragPos.y - dy
-        if (dragRect.contains(nx, ny)) {
-            dragPos.set(nx, ny)
-            sendTouch(MotionEvent.ACTION_MOVE, dragDownTime, nx, ny)
-        } else {
-            sendTouch(MotionEvent.ACTION_CANCEL, dragDownTime, dragPos.x, dragPos.y)
-            dragging = false
-        }
-    }
+    /** Scrolls the page by ([dx], [dy]) with a synthetic finger drag ([FingerDrag]), wherever the pointer is. */
+    private fun dragScroll(dx: Float, dy: Float) = drag.scroll(pos.x, pos.y, dx, dy)
 
-    private fun endDrag() {
-        if (!dragging) return
-        sendTouch(MotionEvent.ACTION_CANCEL, dragDownTime, dragPos.x, dragPos.y)
-        dragging = false
-    }
+    private fun endDrag() = drag.end()
 
     private fun cancelGestures() {
         removeCallbacks(holdCheck)
@@ -408,5 +387,7 @@ class CursorLayout(context: Context) : FrameLayout(context) {
         private const val NUDGE = 6f
         /** A stick pushed all the way moves the pointer at this share of the D-pad's top speed. */
         private const val STICK_SPEED = 0.8f
+        /** Share of the screen height that Channel+/− and Page Up/Down scroll. */
+        private const val PAGE_SHARE = 0.875f
     }
 }
