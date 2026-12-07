@@ -9,6 +9,7 @@ import android.util.Rational
 import android.view.KeyEvent
 import android.view.View
 import android.webkit.WebChromeClient
+import app.sofabrowser.BuildConfig
 import app.sofabrowser.R
 import app.sofabrowser.browser.Decoders
 import app.sofabrowser.browser.FrameRate
@@ -118,6 +119,7 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
         takeover.maybeStart(state)
         this.state = state
         stateAt = SystemClock.uptimeMillis()
+        fastFollows(state)
         fullscreen.bar.update(state)
         rememberPosition(state)
     }
@@ -125,6 +127,7 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
     /** Sofa Player, while it shows, reports [state] in place of the page's video. */
     fun playerState(state: VideoState) {
         this.state = state
+        fastFollows(state)
         fullscreen.bar.update(state)
         rememberPosition(state)
     }
@@ -180,30 +183,54 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
 
     private val hold = HoldFast()
 
-    /** OK with the bar hidden: a short press brings the bar up as it is let go, a hold plays the video at 2×. */
+    /** When the last OK press seen here went down ([KeyEvent.getEventTime]). */
+    private var okDownAt = Long.MAX_VALUE
+
+    /**
+     * OK with the bar hidden: a short press brings the bar up as it is let go, a hold plays the video at 2×, and so
+     * does a long press that didn't repeat, until the next key.
+     */
     private fun okKey(event: KeyEvent): Boolean {
+        // How long OK has been down, timed from the press seen here too: a release that Android makes up for a remote
+        // over HDMI-CEC can carry its own time as the press's, and its eventTime − downTime then reads 0.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) okDownAt = event.eventTime
+        val heldMs = event.eventTime - minOf(event.downTime, okDownAt)
+        if (BuildConfig.DEBUG) android.util.Log.d("SofaStream", "ok key action=${event.action} repeat=${event.repeatCount} " +
+            "held=$heldMs downTime=${event.eventTime - event.downTime} source=0x${Integer.toHexString(event.source)}")
         if (event.action == KeyEvent.ACTION_UP) {
-            when (val release = hold.up()) {
+            when (val release = hold.up(heldMs, state)) {
                 HoldFast.Release.Nothing -> return !fullscreen.bar.showing
                 HoldFast.Release.ShowBar -> fullscreen.bar.show()
                 is HoldFast.Release.Restore -> { fullscreen.fastSign(false); command("rate", release.rate) }
+                HoldFast.Release.Toggle -> { command("rate", HoldFast.FAST); fullscreen.fastSign(true) }
             }
             return true
         }
+        // OK ends a toggled 2× and does nothing more: the rest of this press, its release included, is spent.
+        if (hold.toggled) { stopFast(); return true }
         // With the bar up, OK presses its buttons; a press that began with it hidden stays a hold if it comes up.
         if (fullscreen.bar.showing && !hold.tracking) return false
-        if (hold.down(event.repeatCount, event.eventTime - event.downTime, state)) {
+        if (hold.down(event.repeatCount, heldMs, state)) {
             command("rate", HoldFast.FAST)
             fullscreen.fastSign(true)
         }
         return true
     }
 
-    /** A hold of OK ends without its release (another key, fullscreen ends, Sofa goes out of sight): the speed comes back. */
+    /** 2× ends without OK's release (another key, fullscreen ends, Sofa goes out of sight): the speed comes back. */
     fun stopFast() {
         val rate = hold.stop() ?: return
         fullscreen.fastSign(false)
         command("rate", rate)
+    }
+
+    /** A toggled 2× ends when the video pauses (its speed comes back) or the site sets another speed (which stays). */
+    private fun fastFollows(state: VideoState) {
+        when (val end = hold.video(state)) {
+            null -> {}
+            is HoldFast.Release.Restore -> { fullscreen.fastSign(false); command("rate", end.rate) }
+            else -> fullscreen.fastSign(false)
+        }
     }
 
     /** The remote's media keys, on the page or in fullscreen. */

@@ -16,7 +16,9 @@
   watch at double speed; let go and it plays at the speed from before, 1.5× included. A "Playing at 2x" sign shows
   at the top right. A short press of OK now brings up the controls when you let go, not when you press. It does
   nothing on a paused video, with the controls already up, or on a live stream, and it does not work with TalkBack
-  on, where TalkBack takes the OK key itself.
+  on, where TalkBack takes the OK key itself. Some TV remotes over HDMI-CEC send OK only once, however long it is
+  held: there, holding OK for half a second plays at 2× until the next key. That key brings back the speed from
+  before and then does what it always does, except OK, which only ends the 2×.
 - **A word when a video won't load.** When a video in full screen stays stuck loading for 15 seconds, a line says
   so ("The video is still loading. The site may be slow or out of reach."), and TalkBack reads it, instead of a
   silent black screen. It goes as soon as the video moves.
