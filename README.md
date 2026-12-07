@@ -31,8 +31,9 @@ The full list, with every setting, is in [Sofa in detail](docs/details.md).
 Download `sofa-<version>.apk` from the [latest release](https://github.com/sonalder-darlene/sofa-tv-browser/releases/latest)
 and install it on the TV, with a file manager app for example. Sofa needs Android 7.0 or newer.
 
-If Play Protect says "App blocked to protect your device", choose **More details → Install anyway**. It says that
-about any app from a developer it hasn't seen before.
+If Play Protect says "App blocked to protect your device" or "Harmful app blocked", choose **More details → Install
+anyway**. Play Protect can say this about apps from outside Google Play from a developer it doesn't know, harmless
+ones included. Sofa's source is public, and each release lists the APK's SHA-256 so you can check your copy.
 
 ## Updates
 
