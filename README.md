@@ -1,5 +1,7 @@
 # Sofa TV Browser
 
+[![Sofa TV Browser | AlternativeTo](https://alternativeto.net/static/badges/badge-compact-color.svg)](https://alternativeto.net/software/sofa-tv-browser/about/?utm_source=badge&utm_medium=referral)
+
 A small, private web browser for Android TV and Google TV, made for the remote. On the TV it's simply called Sofa.
 
 ![Sofa's start page: search, buttons, quick-access tiles and most visited sites](fastlane/metadata/android/en-US/images/tvScreenshots/1.png)
