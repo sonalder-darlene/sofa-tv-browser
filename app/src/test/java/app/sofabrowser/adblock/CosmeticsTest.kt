@@ -103,6 +103,42 @@ class CosmeticsTest {
     }
 
     @Test
+    fun builtInExceptionsUnhideABaitOnItsSiteOnly() {
+        val site = baitExceptionSite()
+        // Lines as EasyList writes them, plus one site rule.
+        val r = rules("""
+            ##.ad_box:not(.text-ad)
+            ##.ad_box_top
+            ###top_ad_box
+            ##div[id^="div-gpt-ad"]
+            takken-k.co.jp#@#.ad_box:not(.text-ad)
+            $site##div[class^="AdBanner"]
+        """)
+        val keys = listOf(".ad_box", ".ad_box_top", "#top_ad_box")
+        for (url in listOf("https://$site/", "https://www.$site/video/x1", "https://geo.$site/player.html")) {
+            val page = r.page(url)!!
+            assertEquals(listOf(".ad_box_top", "#top_ad_box"), r.cosmetics.forKeys(page, keys))
+            assertEquals(listOf("div[class^=\"AdBanner\"]", "div[id^=\"div-gpt-ad\"]"), page.selectors)
+        }
+        for (url in listOf("https://news.example/", "https://not$site/", "https://$site.evil.test/")) {
+            assertEquals(listOf(".ad_box:not(.text-ad)", ".ad_box_top", "#top_ad_box"), r.cosmetics.forKeys(r.page(url)!!, keys))
+        }
+    }
+
+    @Test
+    fun builtInExceptionsAreOnlyElementHidingExceptions() {
+        assertTrue(BuiltInExceptions.cosmetics.isNotEmpty())
+        assertTrue(BuiltInExceptions.cosmetics.all { it.kind == CosmeticRule.EXCEPTION && it.domain.isNotEmpty() })
+        // Nothing is blocked or let through by them: a set with no lists has no rules at all.
+        assertEquals(0, RuleSet.EMPTY.rules)
+        assertEquals(emptyList<String>(), RuleSet.EMPTY.cosmeticsFor(RequestUrl("https://www.${baitExceptionSite()}/"))?.selectors)
+    }
+
+    /** The site of the built-in exception for the ".ad_box" bait, read from the rule itself. */
+    private fun baitExceptionSite() =
+        BuiltInExceptions.cosmetics.single { it.selector == ".ad_box:not(.text-ad)" }.domain
+
+    @Test
     fun hostsCommentsAreNotElementRules() {
         val list = CompiledList.parse("# Title: hosts\n#0.0.0.0 old.test\n###ad\n".reader().buffered())
         assertEquals(1, list.cosmetics.size)

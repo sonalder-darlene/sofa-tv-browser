@@ -21,6 +21,12 @@
   so ("The video is still loading. The site may be slow or out of reach."), and TalkBack reads it, instead of a
   silent black screen. It goes as soon as the video moves.
 
+**Smaller things**
+
+- **Stronger ad blocking no longer makes a video site show its "ad blocker detected" wall.** One of EasyList's
+  hiding rules hid the empty box the site checks for; Sofa now leaves that box visible there, and only there. No
+  request is let through that was blocked before.
+
 ## 1.3.1 (2026-11-23)
 
 **Bookmark folders**

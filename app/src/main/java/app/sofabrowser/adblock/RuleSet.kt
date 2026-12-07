@@ -94,11 +94,14 @@ class RuleSet private constructor(
 
     private fun page(pageUrl: RequestUrl) = ContentRequest(pageUrl, pageUrl.host, ContentRequest.TYPE_ALL, STRICT_FIRST_PARTY)
 
-    /** Loads lists one at a time and merges them; $badfilter rules cancel matching rules from any list. */
+    /**
+     * Loads lists one at a time and merges them; $badfilter rules cancel matching rules from any list. Sofa's
+     * [BuiltInExceptions] are always added on top.
+     */
     class Builder {
         private val domainLists = ArrayList<DomainBlocklist>()
         private val filters = (ABP_LISTS + ABP_LISTS.map { ABP_PREFIX_BADFILTER + it }).associateWith { ArrayList<Pair<String, UnifiedFilter>>() }
-        private val cosmetics = CosmeticIndex.Builder()
+        private val cosmetics = CosmeticIndex.Builder().apply { add(BuiltInExceptions.cosmetics) }
 
         fun add(list: CompiledList) {
             domainLists += list.domains
