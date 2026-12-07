@@ -12,6 +12,7 @@ import android.webkit.WebChromeClient
 import app.sofabrowser.R
 import app.sofabrowser.browser.Decoders
 import app.sofabrowser.browser.FrameRate
+import app.sofabrowser.browser.HoldFast
 import app.sofabrowser.browser.RefreshRateMatch
 import app.sofabrowser.browser.VideoBar
 import app.sofabrowser.browser.VideoInfo
@@ -75,6 +76,7 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
     /** Fullscreen ended: the page shows again. */
     fun exit() {
         if (!shown) return
+        stopFast()
         takeover.leaveFullscreen()
         VideoRelay.send(s.web, "unwatch")
         refreshMatch.reset()
@@ -133,6 +135,8 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
             KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE -> return false
             KeyEvent.KEYCODE_CAPTIONS -> { if (down) { command("subs"); bar.show() }; return true }
         }
+        val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
+        if (down && !ok) stopFast()
         if (fullscreen.pointer.cursorEnabled) {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
                 if (down) { fullscreen.pointer.cursorEnabled = false; command("watch"); bar.show() }
@@ -141,6 +145,7 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
             return fullscreen.pointer.dispatchKeyEvent(event)
         }
         if (mediaKey(event)) { if (down) bar.show(); return true }
+        if (ok && okKey(event)) return true
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> {
                 if (down && event.repeatCount == 0) { if (bar.showing) bar.hideNow() else exitFullscreen() }
@@ -153,7 +158,7 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
                 }
                 return true
             }
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (!bar.showing) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (!bar.showing) {
                 if (down) bar.show()
                 return true
             }
@@ -164,6 +169,36 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
             return bar.dispatchKeyEvent(event)
         }
         return false
+    }
+
+    // Hold OK for 2×: HoldFast has the rules.
+
+    private val hold = HoldFast()
+
+    /** OK with the bar hidden: a short press brings the bar up as it is let go, a hold plays the video at 2×. */
+    private fun okKey(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP) {
+            when (val release = hold.up()) {
+                HoldFast.Release.Nothing -> return !fullscreen.bar.showing
+                HoldFast.Release.ShowBar -> fullscreen.bar.show()
+                is HoldFast.Release.Restore -> { fullscreen.fastSign(false); command("rate", release.rate) }
+            }
+            return true
+        }
+        // With the bar up, OK presses its buttons; a press that began with it hidden stays a hold if it comes up.
+        if (fullscreen.bar.showing && !hold.tracking) return false
+        if (hold.down(event.repeatCount, event.eventTime - event.downTime, state)) {
+            command("rate", HoldFast.FAST)
+            fullscreen.fastSign(true)
+        }
+        return true
+    }
+
+    /** A hold of OK ends without its release (another key, fullscreen ends, Sofa goes out of sight): the speed comes back. */
+    fun stopFast() {
+        val rate = hold.stop() ?: return
+        fullscreen.fastSign(false)
+        command("rate", rate)
     }
 
     /** The remote's media keys, on the page or in fullscreen. */

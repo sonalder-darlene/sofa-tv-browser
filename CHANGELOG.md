@@ -10,6 +10,14 @@
   everywhere, a little more than before. A scrolling panel that sits at the very top or bottom edge of the screen
   may now scroll the page instead of itself.
 
+**Video**
+
+- **Hold OK for 2×.** While a video plays in full screen with the controls hidden, hold OK (or a game pad's A) to
+  watch at double speed; let go and it plays at the speed from before, 1.5× included. A "Playing at 2x" sign shows
+  at the top right. A short press of OK now brings up the controls when you let go, not when you press. It does
+  nothing on a paused video, with the controls already up, or on a live stream, and it does not work with TalkBack
+  on, where TalkBack takes the OK key itself.
+
 ## 1.3.1 (2026-11-23)
 
 **Bookmark folders**

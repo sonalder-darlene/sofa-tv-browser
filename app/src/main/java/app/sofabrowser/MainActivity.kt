@@ -838,6 +838,8 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
 
     override fun onPause() {
         super.onPause()
+        // A held OK's release won't reach Sofa now: the video mustn't stay at 2×.
+        if (::prefs.isInitialized) video.stopFast()
         // In picture-in-picture the activity is paused but its video keeps playing. Otherwise the page rests before
         // WebView tells it it's hidden: a page that leaves on visibilitychange must find its navigations held.
         if (!inPip) { pageOutOfSight(); web?.onPause() }

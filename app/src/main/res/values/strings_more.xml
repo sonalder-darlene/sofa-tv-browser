@@ -428,4 +428,7 @@
     <string name="a11y_speed">Playback speed</string>
     <string name="a11y_playing">Playing</string>
     <string name="a11y_paused">Paused</string>
+
+    <!-- Fullscreen video: shown while OK is held, %1$s is the speed as the bar shows it ("2x") -->
+    <string name="playing_fast">Playing at %1$s</string>
 </resources>

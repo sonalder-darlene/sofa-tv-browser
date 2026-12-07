@@ -34,7 +34,8 @@ Everything Sofa does, what it sends where, and how its blocking and video work. 
   site's player carries on.
 - **Controls for fullscreen video**: seek, pause, playback speed, subtitles, Video info, picture-in-picture, and
   Play in another app (Android asks once, Sofa remembers; hold OK on the button, or use Settings → Play in…, to
-  choose again or to be asked every time).
+  choose again or to be asked every time). While a video plays with the controls hidden, hold OK to watch at 2×;
+  let go and it plays at its speed from before.
 - **Match frame rate** (experimental), on TVs that offer it: films play at 24 Hz instead of juddering at 60.
 - **Ad blocking with filter lists** in the formats of uBlock Origin, Adblock Plus and hosts files, including
   hiding the empty boxes ads leave behind. One switch adds EasyList and EasyPrivacy.

@@ -951,10 +951,24 @@ class FullscreenLayer(context: Context, val bar: VideoBar) : FrameLayout(context
         notice.postDelayed(hideNotice, NoticeTime.ms(text))
     }
 
+    /** "Playing at 2x", top right, while OK is held ([HoldFast]): the bar is hidden then, and the sign is all there is. */
+    private val fastSign: TextView = Ui.text(context, 26, Color.WHITE).apply {
+        text = context.getString(R.string.playing_fast, VideoBar.rateLabel(HoldFast.FAST))
+        background = Ui.rounded(0xCC000000.toInt(), 16)
+        setPadding(32.px, 16.px, 32.px, 16.px)
+        visibility = GONE
+        A11y.announced(this)
+    }
+
+    fun fastSign(on: Boolean) { fastSign.visibility = if (on) VISIBLE else GONE }
+
     init {
         setBackgroundColor(Color.BLACK)
         addView(pointer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(info, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {
+            setMargins(48.px, 48.px, 48.px, 0)
+        })
+        addView(fastSign, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
             setMargins(48.px, 48.px, 48.px, 0)
         })
         addView(notice, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
