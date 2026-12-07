@@ -25,6 +25,7 @@
 
 **Smaller things**
 
+- The bundled lists are refreshed: about 81,000 StevenBlack and 72,000 HaGeZi pop-up domains.
 - **Stronger ad blocking no longer makes a video site show its "ad blocker detected" wall.** One of EasyList's
   hiding rules hid the empty box the site checks for; Sofa now leaves that box visible there, and only there. No
   request is let through that was blocked before.
