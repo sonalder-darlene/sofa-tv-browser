@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**Links to other apps**
+
+- **Click a magnet link and Android asks which app opens it**, so a torrent app on the TV can take it, as it would
+  from a phone's browser. Sofa itself is left out of the list.
+- **Other links to apps ask first.** A click on a link such as `market://`, `vlc://` or `spotify:` used to say
+  "Sofa doesn't open other apps from web pages"; now Sofa asks "This link opens another app. Open it?", with Open in
+  another app, Copy link and Cancel, and Cancel has the focus. An ad clicked by mistake gets a question instead of
+  a jump into an app or a store.
+- Only a link you click goes out. A page that tries to open one by itself is still stopped, and so are links that
+  reach into the TV or aim at one app (`file:`, `content:`, `intent:` and `android-app:`); an `intent:` link still
+  opens its web page when it has one.
+
 ## 1.3.2 (2026-12-07)
 
 **Scrolling**

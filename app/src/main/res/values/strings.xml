@@ -183,6 +183,7 @@
     <string name="link_copied">Link copied</string>
     <string name="image_copied">Image address copied</string>
     <string name="no_other_app">No other app on this TV can open it</string>
+    <string name="app_link_question">This link opens another app. Open it?\n\n%1$s</string>
 
     <!-- Video -->
     <string name="rewind_10">Back 10 seconds</string>

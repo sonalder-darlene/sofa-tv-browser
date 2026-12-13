@@ -425,6 +425,7 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
             if (inSight) this@MainActivity.onDownload(url, userAgent, contentDisposition, mimeType, length)
         }
         override fun onBlockedLink(url: String) { if (inSight) this@MainActivity.onBlockedLink(url) }
+        override fun onAppLink(url: String, ask: Boolean) { if (inSight) this@MainActivity.onAppLink(url, ask) }
         override fun onPopupBlocked(url: String?) { if (inSight) this@MainActivity.onPopupBlocked(url) }
         override fun onRedirectBlocked() { if (inSight) this@MainActivity.onRedirectBlocked() }
         // The page renderer is shared, so every loaded tab hears of it: those out of sight keep only their address.
@@ -749,6 +750,8 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
         downloads.start(url, userAgent, contentDisposition, mimeType, length, waited = false)
 
     override fun onBlockedLink(url: String) = toast(R.string.link_blocked)
+
+    override fun onAppLink(url: String, ask: Boolean) = if (ask) links.askOpenElsewhere(url) else links.openElsewhere(url)
 
     override fun onPopupBlocked(url: String?) = toast(if (url != null) R.string.popup_blocked_allow else R.string.popup_blocked)
 

@@ -67,6 +67,8 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
         fun onProtectedMediaRequest(origin: String, grant: (Boolean) -> Unit)
         fun onDownload(url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, length: Long)
         fun onBlockedLink(url: String)
+        /** A link to another app that the user clicked (see appLink): Android's picker, without Sofa, after a question when [ask]. */
+        fun onAppLink(url: String, ask: Boolean)
         /** A pop-up was blocked; [url] is set when "Allow once" can open it. */
         fun onPopupBlocked(url: String?)
         /** The page tried to leave for a listed host on its own; "Allow once" can follow it. */
@@ -366,7 +368,16 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
                     else host.onBlockedLink(url.toString())
                     true
                 }
-                else -> { host.onBlockedLink(url.toString()); true }
+                else -> {
+                    // A link to another app goes out only when clicked: a magnet link straight away, others after a question.
+                    val link = url.toString()
+                    when (appLink(link, request.hasGesture())) {
+                        AppLink.OPEN -> host.onAppLink(link, ask = false)
+                        AppLink.ASK -> host.onAppLink(link, ask = true)
+                        AppLink.BLOCK -> host.onBlockedLink(link)
+                    }
+                    true
+                }
             }
         }
 
