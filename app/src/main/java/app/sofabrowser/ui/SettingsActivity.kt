@@ -29,6 +29,7 @@ import app.sofabrowser.adblock.AdBlocker
 import app.sofabrowser.adblock.FilterList
 import app.sofabrowser.adblock.SiteAllowlist
 import app.sofabrowser.browser.BrowseAs
+import app.sofabrowser.browser.DownloadCodes
 import app.sofabrowser.browser.ExternalPlayer
 import app.sofabrowser.browser.ProtectedMedia
 import app.sofabrowser.browser.RefreshRateMatch
@@ -166,6 +167,8 @@ class SettingsActivity : Activity() {
                 revokeSelfPermissionsOnKill(listOf(Manifest.permission.RECORD_AUDIO))
             }
         }
+        row(getString(R.string.download_codes), getString(R.string.download_codes_sub),
+            valueText(prefs.codeService?.name ?: getString(R.string.download_codes_off))) { pickCodeService() }
         row(getString(R.string.user_agent), getString(R.string.user_agent_sub), valueText(uaLabel(prefs.userAgent))) { pickUserAgent() }
         BrowseAs.sites(this).all().takeIf { it.isNotEmpty() }?.let { sites ->
             row(getString(R.string.browse_as_sites), resources.getQuantityString(R.plurals.browse_as_sites_count, sites.size, sites.size), arrow()) {
@@ -393,6 +396,19 @@ class SettingsActivity : Activity() {
                     else Toast.makeText(this, R.string.custom_search_invalid, Toast.LENGTH_LONG).show()
                     build()
                 } else { prefs.searchEngineId = ids[which]; build() }
+            }.show()
+    }
+
+    /** Off, or one code service; either answer counts as asked, so setup never offers download codes again. */
+    private fun pickCodeService() {
+        val ids = listOf("") + DownloadCodes.SERVICES.map { it.id }
+        val names = listOf(getString(R.string.download_codes_off)) + DownloadCodes.SERVICES.map { it.name }
+        dialog().setTitle(R.string.download_codes)
+            .setSingleChoiceItems(names.toTypedArray(), ids.indexOf(prefs.codeService?.id.orEmpty())) { d, which ->
+                d.dismiss()
+                prefs.downloadCodes = ids[which]
+                prefs.downloadCodesAsked = true
+                build()
             }.show()
     }
 

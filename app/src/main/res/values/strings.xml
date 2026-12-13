@@ -251,6 +251,15 @@
     <string name="list_updates_text">Sofa blocks ads and pop-ups with filter lists, and ad networks change their addresses all the time. Sofa can download the lists that are on again every few days, without cookies, from each list\'s address: GitHub for the built-in ones, easylist.to for EasyList and EasyPrivacy. Those sites see your IP address.\n\nYou can change this any time in Settings.</string>
     <string name="list_updates_no">Not now</string>
     <string name="list_updates_yes">Keep them up to date</string>
+    <string name="codes_offer_title">Open download codes?</string>
+    <string name="codes_offer_text">Some sites and videos give a number instead of a link, often to install an app on a TV: a code for the Downloader app.\n\nWith download codes on, type the number in the search box and press OK. Sofa opens it at aftv.news, AFTVnews\' link service, which sees your IP address and shows ads before it sends you on. Numbers of 5 to 8 digits open as codes; to search for one instead, choose \"Search for\" below the box. An app a code leads to comes from whoever made the code, not from Sofa.\n\nYou can change this any time in Settings.</string>
+    <string name="codes_offer_no">Not now</string>
+    <string name="codes_offer_yes">Turn on download codes</string>
+    <string name="download_codes">Download codes</string>
+    <string name="download_codes_sub">5 to 8 digits typed in the search box open at a code service, which sees the code and your IP address</string>
+    <string name="download_codes_off">Off</string>
+    <string name="codes_open">Open download code %1$s</string>
+    <string name="codes_search_instead">Search for %1$s</string>
     <plurals name="rules_count">
         <item quantity="one">%d rule</item>
         <item quantity="other">%d rules</item>

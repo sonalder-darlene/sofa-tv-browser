@@ -22,6 +22,15 @@
   folders A to Z, then bookmarks newest first.
 - A row's Move button is now called Move to folder.
 
+**Download codes**
+
+- **Type a Downloader code, press OK, and Sofa opens it.** Some sites and videos give a number of 5 to 8 digits
+  instead of a link, often to install an app on a TV. With download codes on, Sofa opens such a number at aftv.news,
+  AFTVnews' link service, which sees the code and your IP address and shows ads before it sends you on. Below the
+  box, "Search for 12345" still searches for the number, and shorter numbers, such as years, are always searched.
+  Off until you choose: Sofa asks once at the next start, and Settings → Download codes changes it. A settings
+  backup carries the choice.
+
 ## 1.3.2 (2026-12-07)
 
 **Scrolling**

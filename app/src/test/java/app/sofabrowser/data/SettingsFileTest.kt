@@ -84,7 +84,7 @@ class SettingsFileTest {
     @Test fun neverCarriesBrowsingDataOrThePin() {
         for (key in listOf("last_page", "tabs", "private_mode", "setup_done", "pin", "hash", "salt", "webview_warned_version",
             "last_update_check", "skipped_update", "updates_asked", "list_updates_asked", "stronger_asked", "pad_hints",
-            "asked_notifications", "remember_history")) {
+            "asked_notifications", "remember_history", "download_codes_asked")) {
             assertFalse(key, key in SettingsFile.RULES)
         }
     }

@@ -12,6 +12,7 @@ import app.sofabrowser.Prefs
 import app.sofabrowser.R
 import app.sofabrowser.SearchEngine
 import app.sofabrowser.adblock.AdBlocker
+import app.sofabrowser.browser.DownloadCodes
 import app.sofabrowser.update.Updater
 
 /**
@@ -43,6 +44,7 @@ class SetupActivity : Activity() {
         offerStronger(this, prefs) -> askStronger()
         suggestListUpdates -> askSuggestedListUpdates()
         !prefs.listUpdatesAsked -> askListUpdates()
+        offerCodes(prefs) -> askCodes()
         else -> finish()
     }
 
@@ -116,6 +118,16 @@ class SetupActivity : Activity() {
         suggestListUpdates = false
         prefs.autoUpdateLists = update
         if (update) AdBlocker.get(this).refreshIfDue(true)
+    }
+
+    /**
+     * Download codes, offered once to every user, new or updating: few need them, and those who do look for them
+     * first. Opt-in, so "Not now" has the focus and Back means not now.
+     */
+    private fun askCodes() = ask(R.string.codes_offer_title, R.string.codes_offer_text, R.string.codes_offer_no,
+        R.string.codes_offer_yes, focusYes = false) { on ->
+        prefs.downloadCodesAsked = true
+        if (on) prefs.downloadCodes = DownloadCodes.AFTVNEWS.id
     }
 
     /** A yes-or-no page; [answer] runs once, then the next question follows. */
@@ -205,11 +217,15 @@ class SetupActivity : Activity() {
     companion object {
         /** Whether a question is still unanswered, so Sofa opens this screen when it starts. */
         fun needed(context: android.content.Context, prefs: Prefs) =
-            !prefs.setupDone || Updater.offered(context) && !prefs.updatesAsked || offerStronger(context, prefs) || !prefs.listUpdatesAsked
+            !prefs.setupDone || Updater.offered(context) && !prefs.updatesAsked || offerStronger(context, prefs) || !prefs.listUpdatesAsked ||
+                offerCodes(prefs)
 
         /** Never offered, and never switched on in Settings in an earlier version (on now, or downloaded once). */
         private fun offerStronger(context: android.content.Context, prefs: Prefs) =
             !prefs.strongerAsked && !AdBlocker.strongerChosen(context)
+
+        /** Never offered, never set in Settings, and not brought on by a settings backup. */
+        private fun offerCodes(prefs: Prefs) = !prefs.downloadCodesAsked && prefs.downloadCodes.isEmpty()
 
         private const val COLUMNS = 4
         private const val CARD_WIDTH = 400

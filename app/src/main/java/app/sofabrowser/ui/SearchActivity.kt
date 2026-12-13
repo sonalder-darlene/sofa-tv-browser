@@ -31,6 +31,7 @@ import android.widget.TextView
 import android.widget.Toast
 import app.sofabrowser.Prefs
 import app.sofabrowser.R
+import app.sofabrowser.browser.DownloadCodes
 import app.sofabrowser.browser.UrlInput
 import app.sofabrowser.data.Db
 import org.json.JSONArray
@@ -183,8 +184,11 @@ class SearchActivity : Activity() {
             }.show()
     }
 
-    private fun submit(text: String) {
-        val url = UrlInput.resolve(text, prefs.searchEngine)
+    /** Opens what was typed. With download codes on, a code opens at the code service, unless [codes] is false. */
+    private fun submit(text: String, codes: Boolean = true) {
+        val code = if (codes) DownloadCodes.code(text) else null
+        val service = prefs.codeService
+        val url = if (code != null && service != null) service.url(code) else UrlInput.resolve(text, prefs.searchEngine)
         if (url.isEmpty()) return
         setResult(RESULT_OK, Intent().putExtra(EXTRA_URL, url))
         finish()
@@ -194,9 +198,17 @@ class SearchActivity : Activity() {
         list.removeAllViews()
         val q = text.trim()
         if (q.isEmpty() || q == intent.getStringExtra(EXTRA_CURRENT_URL)) return
+        val engine = prefs.searchEngine
+        // A code first, as OK opens it, then the way to search for the number instead.
+        val code = DownloadCodes.code(q)
+        val service = prefs.codeService
+        if (code != null && service != null) {
+            val url = service.url(code)
+            addRow(R.drawable.ic_download, getString(R.string.codes_open, code), UrlInput.display(url)) { open(url) }
+            addRow(R.drawable.ic_search, getString(R.string.codes_search_instead, code), engine.name) { open(engine.searchUrl(code)) }
+        }
         val local = Db.get(this).suggest(q, 4)
         local.forEach { addRow(R.drawable.ic_history, it.title.ifBlank { it.url }, UrlInput.display(it.url)) { open(it.url) } }
-        val engine = prefs.searchEngine
         val suggestUrl = engine.suggestTemplate
         if (!prefs.searchSuggestions || suggestUrl == null) return
         val request = ++remoteRequest
@@ -206,7 +218,8 @@ class SearchActivity : Activity() {
                 val words = fetchSuggestions(suggestUrl.replace("%s", Uri.encode(q)))
                 runOnUiThread {
                     if (request != remoteRequest || isFinishing) return@runOnUiThread
-                    words.take(6).forEach { w -> addRow(R.drawable.ic_search, w, null) { submit(w) } }
+                    // A suggestion is a search: one made of digits stays a search, never a code.
+                    words.take(6).forEach { w -> addRow(R.drawable.ic_search, w, null) { submit(w, codes = false) } }
                 }
             }
         }, 250)

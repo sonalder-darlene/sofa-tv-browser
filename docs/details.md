@@ -49,6 +49,9 @@ Everything Sofa does, what it sends where, and how its blocking and video work. 
 - **Custom DNS** (off until you choose): look sites up with a main and a fallback service, picked from a list ranked
   from most to least private (DNS over HTTPS), or your own: DNS over HTTPS, DNS over TLS or plain DNS.
 - **Search** with the engine you choose at first start, and voice search.
+- **Download codes** (off until you choose): type a Downloader app code, the 5 to 8 digits some sites give to
+  install an app on a TV, and press OK; Sofa opens it at aftv.news, AFTVnews' link service. "Search for" below the
+  box still searches for the number.
 - **Downloads** that pause, resume and carry on in the background.
 - **Dark and Light themes.**
 
@@ -58,7 +61,8 @@ Everything Sofa does, what it sends where, and how its blocking and video work. 
   Sofa only contacts your search engine (for suggestions, if you turn them on), GitHub (for update checks, if
   you turn them on), the addresses of your filter lists and Site filters lists (when you add, turn on or update
   them, or every few days if you turn on automatic updates), a web address you import bookmarks or settings from,
-  and the DNS service you choose, if you choose one ([Custom DNS](#custom-dns)). Voice search uses the TV's speech
+  the DNS service you choose, if you choose one ([Custom DNS](#custom-dns)), and aftv.news when you open a download
+  code, if you turn download codes on. Voice search uses the TV's speech
   service.
 - **Blocking:** ads and trackers are blocked on the TV (see [Ad blocking](#ad-blocking)), and third-party cookies
   are blocked too.

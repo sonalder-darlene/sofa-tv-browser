@@ -3,6 +3,7 @@ package app.sofabrowser
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import app.sofabrowser.browser.DownloadCodes
 import app.sofabrowser.browser.ProtectedMedia
 import app.sofabrowser.browser.ResumeStore
 import app.sofabrowser.browser.WatchTarget
@@ -56,6 +57,13 @@ class Prefs(context: Context) {
     var customSearchTemplate by string("custom_search", "https://searx.example/search?q=%s")
     /** Sends typed text to the search engine for suggestions; off because it leaks every keystroke. */
     var searchSuggestions by boolean("search_suggestions", false)
+    /**
+     * The download code service (a DownloadCodes.Service id), or "" for off, the default: with one chosen, a code
+     * typed in the search box opens at that service, which sees the code and the TV's IP address.
+     */
+    var downloadCodes by string("download_codes", "")
+    /** Download codes were offered (once, in setup or at the first start after an update) or set in Settings. */
+    var downloadCodesAsked by boolean("download_codes_asked", false)
     /** Shows the mic buttons; voice search runs on the TV's speech service. */
     var voiceSearch by boolean("voice_search", true)
     var adBlock by boolean("adblock", true)
@@ -210,6 +218,9 @@ class Prefs(context: Context) {
     val searchEngine: SearchEngine
         get() = if (searchEngineId == "custom") SearchEngine("custom", "Custom", customSearchTemplate, null)
         else ENGINES.firstOrNull { it.id == searchEngineId } ?: ENGINES[0]
+
+    /** The download code service chosen, or null while download codes are off. */
+    val codeService: DownloadCodes.Service? get() = DownloadCodes.service(downloadCodes)
 
     private fun string(key: String, def: String) = Delegate({ p.getString(key, def) ?: def }) { p.edit().putString(key, it).apply() }
     private fun boolean(key: String, def: Boolean) = Delegate({ p.getBoolean(key, def) }) { p.edit().putBoolean(key, it).apply() }

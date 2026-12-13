@@ -2,6 +2,7 @@ package app.sofabrowser.data
 
 import app.sofabrowser.Prefs
 import app.sofabrowser.adblock.FilterList
+import app.sofabrowser.browser.DownloadCodes
 import app.sofabrowser.browser.ProtectedMedia
 import app.sofabrowser.browser.SiteModes
 import app.sofabrowser.browser.WatchTarget
@@ -67,6 +68,7 @@ object SettingsFile {
         "custom_search" to Text(2_000) { it.startsWith("https://") && "%s" in it },
         "search_suggestions" to Bool,
         "voice_search" to Bool,
+        "download_codes" to OneOf(listOf("") + DownloadCodes.SERVICES.map { it.id }),
         "user_agent" to OneOf(Prefs.UA_MODES),
         "custom_user_agent" to Text(1_000),
         "cursor_speed" to OneOf(listOf(1, 2, 3)),
