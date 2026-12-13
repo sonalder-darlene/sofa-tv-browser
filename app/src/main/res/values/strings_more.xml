@@ -337,7 +337,7 @@
     <string name="folder_save">Save</string>
     <string name="folder_up">Up to %1$s</string>
     <string name="folder_word">folder</string>
-    <string name="folder_empty">This folder is empty. Use Move on a bookmark to put it here.</string>
+    <string name="folder_empty">This folder is empty. Use Move to folder on a bookmark to put it here.</string>
     <string name="folder_empty_short">Empty</string>
     <string name="folder_name_taken">There is already a folder called %1$s here</string>
     <plurals name="folder_too_deep">
@@ -366,6 +366,22 @@
     <string name="folder_in">%1$s, in %2$s</string>
     <string name="all_bookmarks">All bookmarks</string>
     <string name="confirm_clear_bookmarks_folders">Delete all bookmarks and folders?</string>
+
+    <!-- Editing and ordering bookmarks, on the Bookmarks screen -->
+    <string name="move_to_folder">Move to folder</string>
+    <string name="bookmark_reorder">Reorder</string>
+    <string name="bookmark_edit_title">Edit bookmark</string>
+    <string name="bookmark_address_taken">This address is already bookmarked in %1$s</string>
+    <string name="bookmark_address_not_web">Type a web address, such as example.com</string>
+    <string name="bookmarks_sort">Sort</string>
+    <!-- "Sort News": the title of the list of orders -->
+    <string name="bookmarks_sort_title">Sort %1$s</string>
+    <string name="bookmarks_sort_name">By name, A to Z</string>
+    <string name="bookmarks_sort_newest">Newest first</string>
+    <string name="bookmarks_sort_oldest">Oldest first</string>
+    <string name="bookmarks_sorted_name">Sorted by name</string>
+    <string name="bookmarks_sorted_newest">Sorted newest first</string>
+    <string name="bookmarks_sorted_oldest">Sorted oldest first</string>
 
     <!-- A failed download in plain words (ErrorText): each one sentence, after "Couldn't add the list." and the like. -->
     <string name="error_no_address">%s wasn\'t found. Check the address.</string>

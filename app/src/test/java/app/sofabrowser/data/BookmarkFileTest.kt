@@ -37,10 +37,11 @@ class BookmarkFileTest {
         val c = BookmarkFile.read(desktopExport, now)
         assertEquals(listOf(
             // The bookmarks bar is opened up: its links are at the top, its folders top folders.
-            BookmarkFile.Entry("News & weather", "https://news.example.com/", 1_600_000_001_000L),
-            BookmarkFile.Entry("Talk – part 1", "https://video.example.org/watch?v=1&t=30", 1_600_000_002_000L, listOf("Videos")),
-            BookmarkFile.Entry("Lower case", "http://plain.example.net", null),
-            BookmarkFile.Entry("https://untitled.example.com/", "https://untitled.example.com/", null),
+            BookmarkFile.Entry("News & weather", "https://news.example.com/", 1_600_000_001_000L, place = 0),
+            BookmarkFile.Entry("Talk – part 1", "https://video.example.org/watch?v=1&t=30", 1_600_000_002_000L, listOf("Videos"), 0),
+            // Videos took place 1 at the top.
+            BookmarkFile.Entry("Lower case", "http://plain.example.net", null, place = 2),
+            BookmarkFile.Entry("https://untitled.example.com/", "https://untitled.example.com/", null, place = 3),
         ), c.entries)
         // javascript:, place: and the second copy of news.example.com
         assertEquals(3, c.skipped)
@@ -238,8 +239,8 @@ class BookmarkFileTest {
 
     @Test fun writtenFileReadsBackTheSame() {
         val entries = listOf(
-            BookmarkFile.Entry("Quotes \"and\" <tags> & more", "https://example.com/a?b=1&c=\"2\"", 1_700_000_000_000L),
-            BookmarkFile.Entry("Plain", "http://example.org/", null),
+            BookmarkFile.Entry("Quotes \"and\" <tags> & more", "https://example.com/a?b=1&c=\"2\"", 1_700_000_000_000L, place = 0),
+            BookmarkFile.Entry("Plain", "http://example.org/", null, place = 1),
         )
         val file = BookmarkFile.write(entries)
         assertEquals(entries, BookmarkFile.read(file, now).entries)
@@ -255,14 +256,90 @@ class BookmarkFileTest {
         )
         val folders = listOf(BookmarkFile.Folder(listOf("News"), 1_600_000_000_000L), BookmarkFile.Folder(listOf("Empty"), 1_650_000_000_000L))
         val file = BookmarkFile.write(entries, folders)
-        assertEquals(entries.toSet(), BookmarkFile.read(file, now).entries.toSet())
-        // Folders A to Z before the bookmarks, with their dates; an empty folder is still written.
+        assertEquals(entries.toSet(), BookmarkFile.read(file, now).entries.map { it.copy(place = null) }.toSet())
+        // Folders before the bookmarks, in the order given and then as their bookmarks come, with their dates; an empty
+        // folder is still written.
         assert("<DT><H3 ADD_DATE=\"1600000000\">News</H3>" in file)
         assert("<DT><H3 ADD_DATE=\"1650000000\">Empty</H3>" in file)
         assert("Tech &amp; toys" in file)
-        assert(file.indexOf(">Empty</H3>") < file.indexOf(">News</H3>"))
+        assert(file.indexOf(">News</H3>") < file.indexOf(">Empty</H3>"))
+        assert(file.indexOf(">Empty</H3>") < file.indexOf(">Recipes</H3>"))
         assert(file.indexOf(">Recipes</H3>") < file.indexOf(">Top</A>"))
     }
+
+    @Test fun readingKeepsFoldersAndLinksInterleavedTheBarIncluded() {
+        val c = BookmarkFile.read(chromiumExport, now)
+        // The bar opened up gives its places to the top: Mail 0, News 1, the empty "Nothing yet" 2 (not made), then the
+        // root folders. In News, the Tech folder comes after Daily news.
+        assertEquals(listOf("Mail" to 0, "Daily news" to 0, "Tech site" to 0, "Recipes" to 0, "On the phone" to 0),
+            c.entries.map { it.title to it.place })
+        assertEquals(listOf(
+            BookmarkFile.Folder(listOf("News"), 1_600_000_002_000L, 1),
+            BookmarkFile.Folder(listOf("News", "Tech"), 1_600_000_005_000L, 1),
+            BookmarkFile.Folder(listOf("Other bookmarks"), 1_600_000_008_000L, 3),
+            BookmarkFile.Folder(listOf("Mobile bookmarks"), 1_600_000_010_000L, 4),
+        ), c.folders)
+    }
+
+    @Test fun aDesktopFileWithFoldersBetweenLinksKeepsItsOrder() {
+        val html = """
+            <DL><p>
+                <DT><A HREF="https://one.example/">One</A>
+                <DT><H3 ADD_DATE="1600000000">Videos</H3>
+                <DL><p>
+                    <DT><A HREF="https://clip.example/">Clip</A>
+                    <DT><H3>Live</H3>
+                    <DL><p>
+                        <DT><A HREF="https://live.example/">Live TV</A>
+                    </DL><p>
+                    <DT><A HREF="https://film.example/">Film</A>
+                </DL><p>
+                <DT><A HREF="javascript:void(0)">Skipped, takes no place</A>
+                <DT><A HREF="https://two.example/">Two</A>
+                <DT><H3>Videos</H3>
+                <DL><p>
+                    <DT><A HREF="https://more.example/">More videos</A>
+                </DL><p>
+            </DL><p>
+        """.trimIndent()
+        val c = BookmarkFile.read(html, now)
+        assertEquals(listOf("One" to 0, "Clip" to 0, "Live TV" to 0, "Film" to 2, "Two" to 2, "More videos" to 3),
+            c.entries.map { it.title to it.place })
+        // The second "Videos" is the same folder, which keeps the first one's place.
+        assertEquals(listOf(listOf("Videos") to 1, listOf("Videos", "Live") to 1), c.folders.map { it.path to it.place })
+    }
+
+    @Test fun writingPutsFoldersAndBookmarksByTheirPlaces() {
+        val entries = listOf(
+            BookmarkFile.Entry("Two", "https://two.example/", place = 2),
+            BookmarkFile.Entry("In A", "https://a.example/", folder = listOf("A"), place = 1),
+            BookmarkFile.Entry("Zero", "https://zero.example/", place = 0),
+        )
+        val folders = listOf(BookmarkFile.Folder(listOf("A"), place = 1), BookmarkFile.Folder(listOf("A", "B"), place = 0))
+        val file = BookmarkFile.write(entries, folders)
+        val order = listOf(">Zero</A>", ">A</H3>", ">B</H3>", ">In A</A>", ">Two</A>").map(file::indexOf)
+        assertTrue(order.all { it >= 0 })
+        assertEquals(order.sorted(), order)
+    }
+
+    @Test fun aWrittenMixedTreeReadsBackInTheSameOrder() {
+        val entries = listOf(
+            BookmarkFile.Entry("Top", "https://top.example/", 1_700_000_000_000L, place = 1),
+            BookmarkFile.Entry("Story", "https://news.example/", 1_700_000_001_000L, listOf("News"), place = 1),
+            BookmarkFile.Entry("Phone", "https://tech.example/", 1_700_000_002_000L, listOf("News", "Tech"), place = 0),
+            BookmarkFile.Entry("Last", "https://last.example/", null, place = 3),
+            BookmarkFile.Entry("Soup", "https://soup.example/", null, listOf("Recipes"), place = 0),
+        )
+        val folders = listOf(
+            BookmarkFile.Folder(listOf("News"), 1_600_000_000_000L, place = 0),
+            BookmarkFile.Folder(listOf("News", "Tech"), 1_600_000_001_000L, place = 0),
+            BookmarkFile.Folder(listOf("Recipes"), 1_600_000_002_000L, place = 2),
+        )
+        val back = BookmarkFile.read(BookmarkFile.write(entries, folders), now)
+        assertEquals(entries.sortedBy { it.url }, back.entries.sortedBy { it.url })
+        assertEquals(folders, back.folders)
+    }
+
     @Test fun datesInSecondsMillisecondsOrMicroseconds() {
         assertEquals(1_600_000_000_000L, BookmarkFile.date("1600000000", now))
         assertEquals(1_600_000_000_123L, BookmarkFile.date("1600000000123", now))

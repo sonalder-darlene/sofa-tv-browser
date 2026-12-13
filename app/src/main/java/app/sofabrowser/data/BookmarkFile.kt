@@ -3,21 +3,35 @@ package app.sofabrowser.data
 /**
  * The bookmarks file every desktop browser imports and exports (the "Netscape bookmark file": an HTML page of
  * `<A HREF>` links in nested `<DL>` lists, each folder named by the `<H3>` before its list). Reading keeps each link's
- * folder as a path of names; writing gives the same tree back, which browsers and Sofa import as it is.
+ * folder as a path of names, and where links and folders stand among each other; writing gives the same tree back, in
+ * the same order, which browsers and Sofa import as it is.
  */
 object BookmarkFile {
 
     /**
      * A bookmark as the file has it; [added] is milliseconds since 1970, or null when the file gives no date. [folder]
-     * is the path of folder names it sits in, from the top ("News", "Tech"); empty at the top.
+     * is the path of folder names it sits in, from the top ("News", "Tech"); empty at the top. [place] is where it
+     * stands among the bookmarks and folders in that folder, from 0; null when not known (an older backup).
      */
-    data class Entry(val title: String, val url: String, val added: Long? = null, val folder: List<String> = emptyList())
+    data class Entry(
+        val title: String,
+        val url: String,
+        val added: Long? = null,
+        val folder: List<String> = emptyList(),
+        val place: Int? = null,
+    )
 
-    /** A folder to write even when nothing is in it: its path from the top, and when it was made. */
-    data class Folder(val path: List<String>, val added: Long? = null)
+    /**
+     * A folder: its path from the top, when it was made, and its [place] among the bookmarks and folders next to it (as
+     * [Entry.place]). One to write is written even when nothing is in it.
+     */
+    data class Folder(val path: List<String>, val added: Long? = null, val place: Int? = null)
 
-    /** What a file held: the web links in file order (first copy of each address only), and how many were skipped. */
-    data class Contents(val entries: List<Entry>, val skipped: Int)
+    /**
+     * What a file held: the web links in file order (first copy of each address only), how many were skipped, and the
+     * folders that hold any of the links, with their places and dates.
+     */
+    data class Contents(val entries: List<Entry>, val skipped: Int, val folders: List<Folder> = emptyList())
 
     /** Larger files are refused before they are read; a real bookmarks file is far smaller. */
     const val MAX_BYTES = 8 * 1024 * 1024
@@ -52,7 +66,10 @@ object BookmarkFile {
      * The browser's bookmarks bar (the top folder marked `PERSONAL_TOOLBAR_FOLDER`) is opened up: what is in it goes to
      * the top, as it is what the browser showed first. Other top folders ("Other bookmarks", "Mobile bookmarks") stay.
      * A folder without a name is opened up into the one above it. A folder exists here only through the bookmarks in
-     * it, so one left empty, or holding only skipped links, is not made.
+     * it, so one left empty, or holding only skipped links, is not in [Contents.folders].
+     *
+     * Each link and folder gets its place among the ones next to it, in file order, so desktop browsers' folders and
+     * bookmarks keep their interleaving. What an opened-up folder held takes its places in the folder above.
      */
     fun read(html: String, now: Long = System.currentTimeMillis()): Contents {
         val entries = ArrayList<Entry>()
@@ -61,9 +78,13 @@ object BookmarkFile {
         // The folder path, and for each open list whether it added a name to the path (the file's outer list doesn't).
         val path = ArrayList<String>()
         val named = ArrayList<Boolean>()
-        // A folder's name waits for the list that follows it.
+        // A folder's name and date wait for the list that follows it.
         var pending: String? = null
-        val folders = HashSet<List<String>>()
+        var pendingAdded: Long? = null
+        val folders = LinkedHashMap<List<String>, Folder>()
+        // The next place in each folder, by its path.
+        val places = HashMap<List<String>, Int>()
+        fun nextPlace(): Int { val at = path.toList(); return (places[at] ?: 0).also { places[at] = it + 1 } }
         for (m in token.findAll(html)) {
             val g = m.groups
             when {
@@ -74,18 +95,25 @@ object BookmarkFile {
                     if (url == null || !isWeb(url) || !seen.add(url)) { skipped++; continue }
                     if (entries.size >= MAX_ENTRIES) { skipped++; continue }
                     val title = text(m.groupValues[2]).take(MAX_TITLE)
-                    entries += Entry(title.ifEmpty { url }, url, attribute(attrs, "add_date")?.let { date(it, now) }, path.toList())
+                    val added = attribute(attrs, "add_date")?.let { date(it, now) }
+                    entries += Entry(title.ifEmpty { url }, url, added, path.toList(), nextPlace())
                 }
                 g[4] != null -> {
-                    val toolbar = path.isEmpty() && attribute(m.groupValues[3], "personal_toolbar_folder").equals("true", ignoreCase = true)
+                    val attrs = m.groupValues[3]
+                    val toolbar = path.isEmpty() && attribute(attrs, "personal_toolbar_folder").equals("true", ignoreCase = true)
                     pending = if (toolbar) "" else FolderTree.cleanName(text(m.groupValues[4]))
+                    pendingAdded = attribute(attrs, "add_date")?.let { date(it, now) }
                 }
                 g[5] != null -> {
                     val name = pending
                     pending = null
                     val opens = !name.isNullOrEmpty() && path.size < FolderTree.MAX_DEPTH &&
                         (path + name in folders || folders.size < MAX_FOLDERS)
-                    if (opens) { path += name; folders += path.toList() }
+                    if (opens) {
+                        // The same folder twice in one file is one folder, in the place of the first.
+                        if (path + name !in folders) folders[path + name] = Folder(path + name, pendingAdded, nextPlace())
+                        path += name
+                    }
                     named += opens
                 }
                 g[6] != null -> {
@@ -94,23 +122,26 @@ object BookmarkFile {
                 }
             }
         }
-        return Contents(entries, skipped)
+        val filled = entries.flatMapTo(HashSet()) { e -> (1..e.folder.size).map { e.folder.subList(0, it) } }
+        return Contents(entries, skipped, folders.values.filter { it.path in filled })
     }
 
     /**
      * [entries] as a bookmarks file that Chrome, Firefox, Edge, Safari and Sofa read: each folder an `<H3>` followed by
-     * its list, folders first (A to Z, as Sofa shows them) and then the folder's bookmarks in the order given.
-     * [folders] adds the dates folders were made, and the folders with nothing in them.
+     * its list. A folder's folders and bookmarks come by their places, interleaved; any without one come after, folders
+     * first, in the order given: [folders] first (with the dates they were made, and the ones with nothing in them),
+     * then any other folder as its first bookmark comes.
      */
     fun write(entries: List<Entry>, folders: List<Folder> = emptyList()): String {
         class Node(val name: String) {
             var added: Long? = null
+            var place: Int? = null
             val children = LinkedHashMap<String, Node>()
             val entries = ArrayList<Entry>()
         }
         val root = Node("")
         fun node(path: List<String>) = path.fold(root) { n, name -> n.children.getOrPut(name) { Node(name) } }
-        folders.forEach { f -> if (f.path.isNotEmpty()) node(f.path).added = f.added }
+        folders.forEach { f -> if (f.path.isNotEmpty()) node(f.path).apply { added = f.added; place = f.place } }
         entries.forEach { e -> node(e.folder).entries += e }
         return buildString {
             append("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n")
@@ -120,16 +151,19 @@ object BookmarkFile {
             fun list(n: Node, indent: String) {
                 append(indent).append("<DL><p>\n")
                 val inner = "$indent    "
-                for (c in n.children.values.sortedWith(compareBy(FolderTree.byName) { it.name })) {
-                    append(inner).append("<DT><H3")
-                    c.added?.let { append(" ADD_DATE=\"").append(it / 1000).append('"') }
-                    append('>').append(escape(c.name)).append("</H3>\n")
-                    list(c, inner)
-                }
-                for (e in n.entries) {
-                    append(inner).append("<DT><A HREF=\"").append(escape(e.url)).append('"')
-                    e.added?.let { append(" ADD_DATE=\"").append(it / 1000).append('"') }
-                    append('>').append(escape(e.title)).append("</A>\n")
+                val rows: List<Any> = n.children.values.toList() + n.entries
+                for (row in BookmarkOrder.byPlace(rows, { if (it is Node) it.place else (it as Entry).place }, { it is Node })) {
+                    if (row is Node) {
+                        append(inner).append("<DT><H3")
+                        row.added?.let { append(" ADD_DATE=\"").append(it / 1000).append('"') }
+                        append('>').append(escape(row.name)).append("</H3>\n")
+                        list(row, inner)
+                    } else {
+                        val e = row as Entry
+                        append(inner).append("<DT><A HREF=\"").append(escape(e.url)).append('"')
+                        e.added?.let { append(" ADD_DATE=\"").append(it / 1000).append('"') }
+                        append('>').append(escape(e.title)).append("</A>\n")
+                    }
                 }
                 append(indent).append("</DL><p>\n")
             }

@@ -24,7 +24,8 @@ Everything Sofa does, what it sends where, and how its blocking and video work. 
   background gives it a colour, a gradient or your own picture (up to 4K). Settings → Open at start has Sofa start
   on a web page of your choice, or where you left off, instead.
 - **Bookmarks in folders, and from your other browsers**: keep bookmarks in folders, made, moved and renamed with
-  the remote alone; import the bookmarks file a desktop browser exports, folders and all, from the TV's file
+  the remote alone; edit a bookmark's name and address, put bookmarks and folders in your own order, or sort a
+  folder by name or date; import the bookmarks file a desktop browser exports, folders and all, from the TV's file
   picker, a web address or a file Sofa saved, and export yours the same way.
 - **Settings backup**: your settings, lists, allowed sites, Quick access and bookmarks in one password-protected
   file, to set up another TV or to come back after a reset.

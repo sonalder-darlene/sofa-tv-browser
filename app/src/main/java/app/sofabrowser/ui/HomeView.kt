@@ -16,7 +16,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.sofabrowser.R
+import app.sofabrowser.data.Bookmark
 import app.sofabrowser.data.Db
+import app.sofabrowser.data.Folder
 import app.sofabrowser.data.Site
 import app.sofabrowser.ui.HomeBackground.Cover
 
@@ -274,25 +276,28 @@ class HomeView(context: Context, private val listener: Listener) : FrameLayout(c
         })
 
     /**
-     * The start page's Bookmarks cards, as lines: the top level's folders A to Z, then its bookmarks newest first, and
+     * The start page's Bookmarks cards, as lines: the top level's first folders and bookmarks, in their one order, and
      * "All bookmarks" in the last place when they don't all fit ([HomeLayout.bookmarkLines]).
      */
     private fun bookmarkCards(layout: HomeLayout): List<List<SiteCard>> {
         val tree = db.folderTree()
         val counts = db.bookmarkCounts()
-        val folders = tree.children(null)
-        val cards = folders.map { f ->
-            val detail = FolderText.contents(context, tree.children(f.id).size, counts[f.id] ?: 0)
-            SiteCard(context, null, context.getDrawable(R.drawable.ic_folder), f.title, detail, tint = true, key = "folder:${f.id}").apply {
-                contentDescription = "${f.title}, ${context.getString(R.string.folder_word)}, $detail"
-                opens(this) { listener.onFolder(f.id) }
+        val cards = db.rows(null, layout.bookmarkSlots, tree).map { row ->
+            when (row) {
+                is Folder -> {
+                    val detail = FolderText.contents(context, tree.children(row.id).size, counts[row.id] ?: 0)
+                    SiteCard(context, null, context.getDrawable(R.drawable.ic_folder), row.title, detail, tint = true,
+                        key = "folder:${row.id}").apply {
+                        contentDescription = "${row.title}, ${context.getString(R.string.folder_word)}, $detail"
+                        opens(this) { listener.onFolder(row.id) }
+                    }
+                }
+                is Bookmark -> SiteCard(context, Site(row.id, row.title, row.url)).apply { opens(this) { listener.onOpen(row.url) } }
             }
-        } + db.bookmarks(null, layout.bookmarkSlots).map { site ->
-            SiteCard(context, site).apply { opens(this) { listener.onOpen(site.url) } }
         }
         val all = SiteCard(context, null, context.getDrawable(R.drawable.ic_bookmarks), context.getString(R.string.all_bookmarks),
             tint = true, key = "all-bookmarks").apply { opens(this) { listener.onBookmarks() } }
-        return layout.bookmarkLines(cards, folders.size + (counts[null] ?: 0), all)
+        return layout.bookmarkLines(cards, tree.children(null).size + (counts[null] ?: 0), all)
     }
 
     /** OK on [card] runs [open], and the card is remembered so that coming back focuses it again. */

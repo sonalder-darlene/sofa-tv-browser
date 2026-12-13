@@ -117,6 +117,17 @@ class HomeLayoutTest {
     }
 
     @Test
+    fun foldersAndBookmarksMixedShareThePlaces() {
+        // The top level in its one order, folders between bookmarks: the first rows show, whatever their kind.
+        val rows = listOf("b1", "f1", "b2", "b3", "f2", "b4", "b5", "b6", "f3", "b7", "b8", "b9", "f4", "b10")
+        val line = HomeLayout.DEFAULT.bookmarkLines(rows.take(HomeLayout.DEFAULT.bookmarkSlots), total = 4 + 10, all = "all").single()
+        assertEquals(rows.take(11) + "all", line)
+        // A folder carried last of twelve still shows; with nothing more, no "All bookmarks".
+        val twelve = (1..11).map { "b$it" } + "f1"
+        assertEquals(twelve, HomeLayout.DEFAULT.bookmarkLines(twelve, total = 12, all = "all").single())
+    }
+
+    @Test
     fun aButtonNewInALaterVersionTakesItsDefaultPlace() {
         // Stored by a version without Downloads: it comes back after History, the button before it by default.
         val l = HomeLayout.decode(";exit,history,bookmarks,private,adblock,settings")

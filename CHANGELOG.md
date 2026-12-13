@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+**Editing bookmarks**
+
+- **Edit a bookmark's name and address.** A bookmark's row has an Edit button (and its long-press menu an Edit
+  item) that opens both fields, filled in. The address is read like one typed in the address bar, `example.com`
+  included; words that would make a search are refused ("Type a web address, such as example.com"), and so is an
+  address another bookmark already has, with the folder it is in. A folder's row keeps Rename.
+- **Put bookmarks and folders in your own order.** Reorder picks a row up: ▲▼ carry it a row, Channel+/− or Page
+  Up/Down a screen, OK puts it down there and Back puts it back where it was. Folders and bookmarks share one order,
+  as in a computer's browser: a bookmark can sit above a folder. The start page's Bookmarks row, the Move to
+  folder list, export and settings backup all follow it, and importing a file Sofa saved brings it back in the same
+  order.
+- **Sort a folder** by name, newest first or oldest first, with Sort at the top of the screen. Folders come first,
+  then bookmarks, each in that order. It sorts once, the folder you are in and not the ones inside it; carry a row
+  afterwards and the order stays as you left it.
+- New bookmarks and folders, and one moved into a folder, go first in it, above its folders too. An import goes
+  after what is already there, in the file's order: a computer's browser's folders and bookmarks keep their places
+  among each other, and its folders keep the dates they were made (for Sort). Updating keeps the order you had:
+  folders A to Z, then bookmarks newest first.
+- A row's Move button is now called Move to folder.
+
 ## 1.3.2 (2026-12-07)
 
 **Scrolling**

@@ -23,6 +23,14 @@ class FolderTreeTest {
         assertTrue(t.children(99).isEmpty())
     }
 
+    @Test fun childrenInTheirOrderThenAToZ() {
+        val t = FolderTree(listOf(Folder(1, null, "Zoo", 0, position = -1), Folder(2, null, "Apple", 0, position = 2),
+            Folder(3, null, "mango", 0, position = 0), Folder(4, null, "Kiwi", 0, position = 0), Folder(5, 3, "Inside", 0, position = 7)))
+        assertEquals(listOf("Zoo", "Kiwi", "mango", "Apple"), t.children(null).map { it.title })
+        // The outline, as the Move list shows it, follows the same order.
+        assertEquals(listOf("Zoo", "Kiwi", "mango", "Inside", "Apple"), t.outline().map { it.first.title })
+    }
+
     @Test fun pathsAndDepths() {
         val t = sample()
         assertEquals(listOf("News", "Tech", "Phones"), t.pathNames(3))

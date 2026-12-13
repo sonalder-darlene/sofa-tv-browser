@@ -2,6 +2,7 @@ package app.sofabrowser.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.net.Uri
@@ -14,7 +15,7 @@ data class HistoryEntry(val id: Long, val title: String, val url: String, val vi
  * All persistent user data: quick-access tiles, bookmarks and history. Everything stays on the device;
  * there is no sync and no upload.
  */
-class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa.db", null, 3) {
+class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE tiles (id INTEGER PRIMARY KEY, title TEXT NOT NULL, url TEXT NOT NULL, position INTEGER NOT NULL)")
@@ -24,6 +25,7 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
         db.execSQL("CREATE INDEX history_url ON history (url)")
         createDownloads(db)
         createFolders(db)
+        addPositions(db)
         DEFAULT_TILES.forEachIndexed { i, (title, url) ->
             db.insert("tiles", null, ContentValues().apply {
                 put("title", title); put("url", url); put("position", i)
@@ -35,6 +37,8 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
         if (oldVersion < 2) createDownloads(db)
         // 1.3.1: folders. Every bookmark there before stays at the top level.
         if (oldVersion < 3) createFolders(db)
+        // Bookmarks and folders in an order of their own, starting as they were shown.
+        if (oldVersion < 4) addPositions(db)
     }
 
     /** Downloads, with enough state to resume them (byte offset, validator) after a restart. */
@@ -53,6 +57,17 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
         db.execSQL("CREATE TABLE folders (id INTEGER PRIMARY KEY, parent INTEGER, title TEXT NOT NULL, created INTEGER NOT NULL)")
         db.execSQL("ALTER TABLE bookmarks ADD COLUMN folder INTEGER")
         db.execSQL("CREATE INDEX bookmarks_folder ON bookmarks (folder)")
+    }
+
+    /**
+     * A place for every folder and bookmark in the list of the folder it is in (smallest first), one order for both.
+     * They start in the order the lists showed before: folders A to Z, then bookmarks newest first, which is what
+     * [BookmarkOrder] gives rows that all have place 0.
+     */
+    private fun addPositions(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE bookmarks ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE folders ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
+        BookmarkOrder.byParent(folderRows(db) + bookmarkRows(db, null, all = true)).values.forEach { writePositions(db, it) }
     }
 
     // Tiles
@@ -95,14 +110,58 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
     // Bookmarks and their folders
 
     /**
-     * The bookmarks in [folder] (null: the top level), newest first; [limit] of them when the caller shows only a few
-     * (the start page), all when it is 0.
+     * What [folder] holds (null: the top level), its folders and bookmarks in their one order; the first [limit] rows
+     * when the caller shows only a few (the start page), all when it is 0. [tree] is the caller's if it read one.
      */
-    fun bookmarks(folder: Long? = null, limit: Int = 0): List<Site> =
-        query("SELECT id, title, url FROM bookmarks WHERE " + inFolder(folder) + " ORDER BY created DESC" +
-            if (limit > 0) " LIMIT $limit" else "", folderArgs(folder)) {
-            Site(it.getLong(0), it.getString(1), it.getString(2))
+    fun rows(folder: Long?, limit: Int = 0, tree: FolderTree = folderTree()): List<BookmarkRow> {
+        // The first n rows hold at most n bookmarks, and they are the folder's first n.
+        val rows = BookmarkOrder.merge(tree.children(folder), bookmarkRows(readableDatabase, folder, limit = limit))
+        return if (limit > 0) rows.take(limit) else rows
+    }
+
+    /** The bookmarks in [folder], in their order (the first [limit], or all when it is 0); every bookmark when [all]. */
+    private fun bookmarkRows(db: SQLiteDatabase, folder: Long?, limit: Int = 0, all: Boolean = false): List<Bookmark> =
+        query("SELECT id, folder, title, url, created, position FROM bookmarks" + (if (all) "" else " WHERE " + inFolder(folder)) +
+            " ORDER BY $BOOKMARK_ORDER" + (if (limit > 0) " LIMIT $limit" else ""), if (all) null else folderArgs(folder), db) {
+            Bookmark(it.getLong(0), if (it.isNull(1)) null else it.getLong(1), it.getString(2), it.getString(3), it.getLong(4),
+                it.getLong(5))
         }
+
+    private fun folderRows(db: SQLiteDatabase): List<Folder> = query("SELECT id, parent, title, created, position FROM folders", null, db) {
+        Folder(it.getLong(0), if (it.isNull(1)) null else it.getLong(1), it.getString(2), it.getLong(3), it.getLong(4))
+    }
+
+    /** Where the bookmark of [url] is: its id and its folder (null: the top level); null when it isn't bookmarked. */
+    fun bookmarkPlace(url: String): Pair<Long, Long?>? =
+        readableDatabase.rawQuery("SELECT id, folder FROM bookmarks WHERE url = ?", arrayOf(url)).use { c ->
+            if (c.moveToFirst()) c.getLong(0) to (if (c.isNull(1)) null else c.getLong(1)) else null
+        }
+
+    /** Gives bookmark [id] a new name and address; false when another bookmark has that address. */
+    fun updateBookmark(id: Long, title: String, url: String): Boolean = try {
+        writableDatabase.updateWithOnConflict("bookmarks", ContentValues().apply { put("title", title); put("url", url) },
+            "id = ?", arrayOf(id.toString()), SQLiteDatabase.CONFLICT_ABORT)
+        true
+    } catch (e: SQLiteConstraintException) {
+        false
+    }
+
+    /** Stores [rows], every folder and bookmark of one folder, as their order there, first to last. */
+    fun arrange(rows: List<BookmarkRow>) = transaction { db -> writePositions(db, rows) }
+
+    private fun writePositions(db: SQLiteDatabase, rows: List<BookmarkRow>) {
+        db.compileStatement("UPDATE folders SET position = ? WHERE id = ?").use { folders ->
+            db.compileStatement("UPDATE bookmarks SET position = ? WHERE id = ?").use { bookmarks ->
+                rows.forEachIndexed { i, row ->
+                    val update = if (row is Folder) folders else bookmarks
+                    update.bindLong(1, i.toLong()); update.bindLong(2, row.id); update.executeUpdateDelete()
+                }
+            }
+        }
+    }
+
+    /** Puts what [folder] holds in order [by], once: its folders first, then its bookmarks ([BookmarkOrder.sorted]). */
+    fun sort(folder: Long?, by: BookmarkSort) = arrange(BookmarkOrder.sorted(rows(folder), by))
 
     /** How many bookmarks each folder holds itself (not counting its folders); the top level under null. */
     fun bookmarkCounts(): Map<Long?, Int> = HashMap<Long?, Int>().also { out ->
@@ -111,17 +170,20 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
         }
     }
 
-    fun folderTree(): FolderTree = FolderTree(query("SELECT id, parent, title, created FROM folders") {
-        Folder(it.getLong(0), if (it.isNull(1)) null else it.getLong(1), it.getString(2), it.getLong(3))
-    })
+    fun folderTree(): FolderTree = FolderTree(folderRows(readableDatabase))
 
     fun isBookmarked(url: String): Boolean =
         readableDatabase.rawQuery("SELECT 1 FROM bookmarks WHERE url = ?", arrayOf(url)).use { it.moveToFirst() }
 
-    /** Bookmarks [url] at the top level; one already bookmarked stays where it is, with its title. */
+    /**
+     * Bookmarks [url] first at the top level, above its folders too; one already bookmarked stays where it is, with its
+     * title.
+     */
     fun addBookmark(title: String, url: String) {
-        writableDatabase.insertWithOnConflict("bookmarks", null, ContentValues().apply {
+        val db = writableDatabase
+        db.insertWithOnConflict("bookmarks", null, ContentValues().apply {
             put("title", title.ifBlank { url }); put("url", url); put("created", System.currentTimeMillis())
+            put("position", place(db, parent = null, first = true))
         }, SQLiteDatabase.CONFLICT_IGNORE)
     }
 
@@ -135,26 +197,37 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
         db.delete("folders", null, null)
     }
 
-    /** A new folder called [title] in [parent]; its id. */
-    fun addFolder(parent: Long?, title: String): Long = writableDatabase.insertOrThrow("folders", null, ContentValues().apply {
-        if (parent == null) putNull("parent") else put("parent", parent)
-        put("title", title)
-        put("created", System.currentTimeMillis())
-    })
+    /** A new folder called [title], first in [parent], above its folders and bookmarks; its id. */
+    fun addFolder(parent: Long?, title: String): Long {
+        val db = writableDatabase
+        return db.insertOrThrow("folders", null, ContentValues().apply {
+            if (parent == null) putNull("parent") else put("parent", parent)
+            put("title", title)
+            put("created", System.currentTimeMillis())
+            put("position", place(db, parent, first = true))
+        })
+    }
 
     fun renameFolder(id: Long, title: String) {
         writableDatabase.update("folders", ContentValues().apply { put("title", title) }, "id = ?", arrayOf(id.toString()))
     }
 
-    /** Moves folder [id] into [to]; the caller checked [FolderTree.canMove]. */
+    /** Moves folder [id] into [to], first there; the caller checked [FolderTree.canMove]. */
     fun moveFolder(id: Long, to: Long?) {
-        writableDatabase.update("folders", ContentValues().apply { if (to == null) putNull("parent") else put("parent", to) },
-            "id = ?", arrayOf(id.toString()))
+        val db = writableDatabase
+        db.update("folders", ContentValues().apply {
+            if (to == null) putNull("parent") else put("parent", to)
+            put("position", place(db, to, first = true))
+        }, "id = ?", arrayOf(id.toString()))
     }
 
+    /** Moves bookmark [id] into [to], first there, above its folders and bookmarks. */
     fun moveBookmark(id: Long, to: Long?) {
-        writableDatabase.update("bookmarks", ContentValues().apply { if (to == null) putNull("folder") else put("folder", to) },
-            "id = ?", arrayOf(id.toString()))
+        val db = writableDatabase
+        db.update("bookmarks", ContentValues().apply {
+            if (to == null) putNull("folder") else put("folder", to)
+            put("position", place(db, to, first = true))
+        }, "id = ?", arrayOf(id.toString()))
     }
 
     /** Folder [id] with every folder and bookmark in it. */
@@ -166,18 +239,43 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
         }
     }
 
-    /** Every bookmark with the time it was added and its folder, newest first, for a bookmarks file or a backup. */
+    /**
+     * Every bookmark with the time it was added, its folder and its place there among the folders and bookmarks, for a
+     * bookmarks file or a backup; an import keeps that order.
+     */
     fun bookmarksToExport(): List<BookmarkFile.Entry> {
-        val tree = folderTree()
-        return query("SELECT title, url, created, folder FROM bookmarks ORDER BY created DESC") {
-            BookmarkFile.Entry(it.getString(0), it.getString(1), it.getLong(2), tree.pathNames(if (it.isNull(3)) null else it.getLong(3)))
-        }
+        val db = readableDatabase
+        val folders = folderRows(db)
+        val tree = FolderTree(folders)
+        val bookmarks = bookmarkRows(db, null, all = true)
+        val places = Places(folders + bookmarks)
+        return bookmarks.map { b -> BookmarkFile.Entry(b.title, b.url, b.created, tree.pathNames(b.parent), places.of(b)) }
     }
 
-    /** Every folder by its path, so a file or a backup keeps empty ones and the dates they were made. */
+    /**
+     * Every folder by its path, in their order, so a file or a backup keeps empty ones and the dates they were made, and
+     * where each sits among its folder's bookmarks.
+     */
     fun foldersToExport(): List<BookmarkFile.Folder> {
-        val tree = folderTree()
-        return tree.outline().map { (f, _) -> BookmarkFile.Folder(tree.pathNames(f.id), f.created) }
+        val db = readableDatabase
+        val folders = folderRows(db)
+        val tree = FolderTree(folders)
+        val places = Places(folders + bookmarkRows(db, null, all = true))
+        return tree.outline().map { (f, _) -> BookmarkFile.Folder(tree.pathNames(f.id), f.created, places.of(f)) }
+    }
+
+    /** Each row's place in its folder's list, counted from 0, as a file or a backup gives it ([BookmarkFile.Entry.place]). */
+    private class Places(rows: List<BookmarkRow>) {
+        private val folders = HashMap<Long, Int>()
+        private val bookmarks = HashMap<Long, Int>()
+
+        init {
+            BookmarkOrder.byParent(rows).values.forEach { list ->
+                list.forEachIndexed { i, row -> (if (row is Folder) folders else bookmarks)[row.id] = i }
+            }
+        }
+
+        fun of(row: BookmarkRow): Int? = (if (row is Folder) folders else bookmarks)[row.id]
     }
 
     /** What an import added: bookmarks, and the folders they went into. */
@@ -186,25 +284,33 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
     /**
      * Adds [entries] that aren't bookmarked yet, each in its folder, made where missing; a folder already there with the
      * same name in the same place takes them, so importing a file twice adds nothing. A bookmark already there stays
-     * in its folder with its title. Entries without a date sort as just added, in file order, so the file's first one
-     * shows first. [folders] are made too even when empty (a backup's), and give made folders their dates.
+     * in its folder with its title. What is added goes after what each folder already holds, in the file's order with
+     * folders and bookmarks interleaved ([BookmarkOrder.ImportRanks]), so a file or a backup comes back in its own order.
+     * Entries without a date count as just added (for Sort). [folders] give made folders their places and dates; they
+     * are made even when empty when [keepEmpty] (a backup's), else only for a bookmark added into them (a file's).
      */
-    fun importBookmarks(entries: List<BookmarkFile.Entry>, folders: List<BookmarkFile.Folder> = emptyList()): Imported {
+    fun importBookmarks(entries: List<BookmarkFile.Entry>, folders: List<BookmarkFile.Folder> = emptyList(),
+                        keepEmpty: Boolean = true): Imported {
         val now = System.currentTimeMillis()
         var added = 0
         val filled = HashSet<Long>()
         transaction { db ->
             val tree = folderTree()
-            val dates = folders.associate { it.path to it.added }
+            val dates = folders.associate { f -> f.path.map { it.lowercase() } to f.added }
+            val ranks = BookmarkOrder.ImportRanks(entries, folders)
+            // Where the rows added to each folder start: after what it held before the import.
+            val starts = HashMap<Long?, Long>()
+            fun at(parent: Long?, rank: Int) = starts.getOrPut(parent) { place(db, parent, first = false) } + rank
             fun folder(path: List<String>) = tree.resolve(path) { parent, title ->
-                val made = dates[tree.pathNames(parent) + title] ?: now
+                val full = tree.pathNames(parent) + title
                 db.insertOrThrow("folders", null, ContentValues().apply {
                     if (parent == null) putNull("parent") else put("parent", parent)
                     put("title", title)
-                    put("created", made)
+                    put("created", dates[full.map { it.lowercase() }] ?: now)
+                    put("position", at(parent, ranks.folder(full)))
                 })
             }
-            folders.forEach { folder(it.path) }
+            if (keepEmpty) folders.forEach { folder(it.path) }
             entries.forEachIndexed { i, e ->
                 // A bookmark already there is left alone, so its folder isn't made for it.
                 if (db.rawQuery("SELECT 1 FROM bookmarks WHERE url = ?", arrayOf(e.url)).use { it.moveToFirst() }) return@forEachIndexed
@@ -212,12 +318,22 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
                 db.insertOrThrow("bookmarks", null, ContentValues().apply {
                     put("title", e.title.ifBlank { e.url }); put("url", e.url); put("created", e.added ?: (now - i))
                     if (to == null) putNull("folder") else put("folder", to)
+                    put("position", at(to, ranks.entry(i)))
                 })
                 added++
                 to?.let { filled += it }
             }
         }
         return Imported(added, filled.size)
+    }
+
+    /** A place before every folder and bookmark already in [parent] when [first], else after them all. */
+    private fun place(db: SQLiteDatabase, parent: Long?, first: Boolean): Long {
+        val edge = if (first) "COALESCE(MIN(position), 0) - 1" else "COALESCE(MAX(position), -1) + 1"
+        val folders = if (parent == null) "parent IS NULL" else "parent = ?"
+        val args = folderArgs(parent)?.let { it + it }
+        return db.rawQuery("SELECT $edge FROM (SELECT position FROM folders WHERE $folders" +
+            " UNION ALL SELECT position FROM bookmarks WHERE ${inFolder(parent)})", args).use { it.moveToFirst(); it.getLong(0) }
     }
 
     private fun inFolder(folder: Long?) = if (folder == null) "folder IS NULL" else "folder = ?"
@@ -323,12 +439,16 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
         }
     }
 
-    private fun <T> query(sql: String, args: Array<String>? = null, row: (android.database.Cursor) -> T): List<T> =
-        readableDatabase.rawQuery(sql, args).use { c ->
+    private fun <T> query(sql: String, args: Array<String>? = null, db: SQLiteDatabase = readableDatabase,
+                          row: (android.database.Cursor) -> T): List<T> =
+        db.rawQuery(sql, args).use { c ->
             buildList { while (c.moveToNext()) add(row(c)) }
         }
 
     companion object {
+        /** A folder's bookmarks in their order; the times only part ties, which nothing makes on purpose. */
+        private const val BOOKMARK_ORDER = "position, created DESC, id DESC"
+
         private val DEFAULT_TILES = listOf(
             "YouTube" to "https://www.youtube.com/",
             "Crunchyroll" to "https://www.crunchyroll.com/videos/anime",

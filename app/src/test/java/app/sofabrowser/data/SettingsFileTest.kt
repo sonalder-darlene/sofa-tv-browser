@@ -156,6 +156,17 @@ class SettingsFileTest {
         assertEquals(BookmarkFile.MAX_FOLDERS, SettingsFile.cleanFolders(many).size)
     }
 
+    @Test fun placesInTheListSurviveCleaning() {
+        // A backup's "place" says where each row stands among its folder's folders and bookmarks; one without it is null.
+        val e = SettingsFile.cleanEntries(listOf(
+            BookmarkFile.Entry("A", "https://a.example/", folder = listOf(" News "), place = 2),
+            BookmarkFile.Entry("B", "https://b.example/"),
+        ), max = 10)
+        assertEquals(listOf(2, null), e.map { it.place })
+        val f = SettingsFile.cleanFolders(listOf(BookmarkFile.Folder(listOf("News "), 5, place = 0), BookmarkFile.Folder(listOf("Old"))))
+        assertEquals(listOf(0, null), f.map { it.place })
+    }
+
     @Test fun namesAreChecked() {
         assertEquals(listOf("a.example", "b.example"), SettingsFile.cleanNames(listOf("a.example", "", "b.example", "a.example", "c d")))
     }

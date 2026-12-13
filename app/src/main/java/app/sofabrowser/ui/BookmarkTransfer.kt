@@ -42,7 +42,7 @@ class BookmarkTransfer(private val activity: Activity, private val changed: () -
         thread(name = "bookmarks-import") {
             val outcome = runCatching {
                 val contents = BookmarkFile.read(bytes.toString(Charsets.UTF_8))
-                contents to db.importBookmarks(contents.entries)
+                contents to db.importBookmarks(contents.entries, contents.folders, keepEmpty = false)
             }
             main.post {
                 if (activity.isFinishing || activity.isDestroyed) return@post

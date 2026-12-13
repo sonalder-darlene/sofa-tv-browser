@@ -38,11 +38,11 @@ data class HomeLayout(val rows: Arrangement<Row>, val buttons: Arrangement<Butto
     val mostVisited get() = rows.isShown(Row.MOST_VISITED)
     val isDefault get() = rows.show(Row.MOST_VISITED, true).isDefault && buttons.isDefault && bookmarkRows == 1
     val hiddenCount get() = rows.hiddenCount + buttons.hiddenCount
-    /** How many bookmarks the page shows at most. */
+    /** How many bookmarks and folders the page shows at most, counted together. */
     val bookmarkSlots get() = bookmarkRows * PER_ROW
 
     /**
-     * The start page's lines of bookmarks: [items] (the top level's folders, then its bookmarks) in their order,
+     * The start page's lines of bookmarks: [items] (the top level's folders and bookmarks) in their one order,
      * [PER_ROW] to a line, none empty. When the top level holds more than the lines have room for ([total] counts it
      * all), the last place goes to [all], a card that opens every bookmark: what doesn't fit is one press away.
      */

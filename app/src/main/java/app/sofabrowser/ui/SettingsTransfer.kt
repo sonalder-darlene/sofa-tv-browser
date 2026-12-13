@@ -130,11 +130,14 @@ class SettingsTransfer(private val activity: Activity, private val imported: () 
             }))
             .put("quick_access", JSONArray(db.tiles().map { JSONObject().put("title", it.title).put("url", it.url) }))
             .put("bookmarks", JSONArray(db.bookmarksToExport().map { e ->
-                JSONObject().put("title", e.title).put("url", e.url).put("added", e.added)
+                JSONObject().put("title", e.title).put("url", e.url).put("added", e.added).put("place", e.place)
                     .apply { if (e.folder.isNotEmpty()) put("folder", JSONArray(e.folder)) }
             }))
-            // Every folder, so empty ones come back too; a bookmark names its own folder by path.
-            .put("folders", JSONArray(db.foldersToExport().map { JSONObject().put("path", JSONArray(it.path)).put("added", it.added) }))
+            // Every folder, so empty ones come back too; a bookmark names its own folder by path. "place" is a row's place in
+            // its folder's list, which folders and bookmarks share; older versions ignore it.
+            .put("folders", JSONArray(db.foldersToExport().map {
+                JSONObject().put("path", JSONArray(it.path)).put("added", it.added).put("place", it.place)
+            }))
     }
 
     private fun json(v: Any?): Any = when (v) {
@@ -212,7 +215,8 @@ class SettingsTransfer(private val activity: Activity, private val imported: () 
             tiles = SettingsFile.cleanEntries(entries(o.optJSONArray("quick_access")), SettingsFile.MAX_TILES),
             bookmarks = SettingsFile.cleanEntries(entries(o.optJSONArray("bookmarks")), BookmarkFile.MAX_ENTRIES),
             folders = SettingsFile.cleanFolders(objects(o.optJSONArray("folders")).map { f ->
-                BookmarkFile.Folder(strings(f.optJSONArray("path")), f.optLong("added").takeIf { it > 0 }?.coerceAtMost(System.currentTimeMillis()))
+                BookmarkFile.Folder(strings(f.optJSONArray("path")), f.optLong("added").takeIf { it > 0 }?.coerceAtMost(System.currentTimeMillis()),
+                    place(f))
             }),
         )
     }
@@ -370,8 +374,11 @@ class SettingsTransfer(private val activity: Activity, private val imported: () 
     private fun entries(a: JSONArray?): List<BookmarkFile.Entry> = objects(a).mapNotNull { e ->
         val url = e.optString("url").ifEmpty { return@mapNotNull null }
         BookmarkFile.Entry(e.optString("title"), url, e.optLong("added").takeIf { it > 0 }?.coerceAtMost(System.currentTimeMillis()),
-            strings(e.optJSONArray("folder")))
+            strings(e.optJSONArray("folder")), place(e))
     }
+
+    /** A bookmark's or folder's place in its folder's list; null in a backup from before it was written, or when unusable. */
+    private fun place(o: JSONObject): Int? = (o.opt("place") as? Number)?.toLong()?.takeIf { it in 0..Int.MAX_VALUE }?.toInt()
 
     private fun base64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
 

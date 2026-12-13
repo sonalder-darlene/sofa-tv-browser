@@ -27,6 +27,22 @@ object UrlInput {
         return engine.searchUrl(t)
     }
 
+    /**
+     * [url] as a page's own address is written once loaded: scheme and host in lower case, and "/" for an empty path
+     * ("HTTPS://Example.com?q" becomes "https://example.com/?q"), so an address typed by hand matches a bookmark of
+     * the same page. Anything else is left as it is.
+     */
+    fun canonical(url: String): String {
+        val m = ORIGIN.find(url) ?: return url
+        val (scheme, authority) = m.destructured
+        // A user name or password before the host keeps its case.
+        val host = if ('@' in authority) authority else authority.lowercase()
+        val rest = url.substring(m.range.last + 1)
+        return scheme.lowercase() + "://" + host + if (rest.isEmpty() || rest[0] == '?' || rest[0] == '#') "/$rest" else rest
+    }
+
+    private val ORIGIN = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*)://([^/?#]*)")
+
     /** A short form of [url] for display: no scheme, no "www.", no trailing slash. */
     fun display(url: String?): String {
         if (url.isNullOrEmpty()) return ""

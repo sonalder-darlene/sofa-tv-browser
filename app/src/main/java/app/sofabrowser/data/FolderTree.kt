@@ -2,8 +2,17 @@ package app.sofabrowser.data
 
 import java.text.Collator
 
-/** A bookmarks folder; [parent] null is the top level. */
-data class Folder(val id: Long, val parent: Long?, val title: String, val created: Long)
+/**
+ * A bookmarks folder; [parent] null is the top level. [position] is its place in the list of the folder it is in, a
+ * list it shares with the bookmarks there ([BookmarkOrder]).
+ */
+data class Folder(
+    override val id: Long,
+    override val parent: Long?,
+    override val title: String,
+    override val created: Long,
+    override val position: Long = 0,
+) : BookmarkRow
 
 /**
  * The bookmark folders as a tree, built from the database's rows: what is in a folder, its path, what may move where.
@@ -21,8 +30,9 @@ class FolderTree(folders: List<Folder>) {
 
     operator fun get(id: Long?): Folder? = id?.let(byId::get)
 
-    /** The folders in [parent], A to Z. */
-    fun children(parent: Long?): List<Folder> = children[parent].orEmpty().sortedWith(compareBy(byName) { it.title })
+    /** The folders in [parent], in their order (A to Z where they share a place), without the bookmarks between them. */
+    fun children(parent: Long?): List<Folder> =
+        children[parent].orEmpty().sortedWith(compareBy<Folder> { it.position }.thenBy(byName) { it.title })
 
     /** The folders from the top down to [id], [id] last; empty for the top level or a folder that isn't there. */
     fun path(id: Long?): List<Folder> {
@@ -65,7 +75,7 @@ class FolderTree(folders: List<Folder>) {
     fun canMove(id: Long, to: Long?): Boolean =
         get(id) != null && (to == null || get(to) != null && to !in subtree(id)) && depth(to) + height(id) <= MAX_DEPTH
 
-    /** Every folder depth first, each folder's own folders A to Z under it, with its depth (1 at the top). */
+    /** Every folder depth first, each folder's own folders under it in their order, with its depth (1 at the top). */
     fun outline(): List<Pair<Folder, Int>> {
         val out = ArrayList<Pair<Folder, Int>>()
         fun walk(parent: Long?, depth: Int) {

@@ -34,9 +34,13 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import app.sofabrowser.Prefs
 import app.sofabrowser.R
 import app.sofabrowser.browser.NoticeTime
 import app.sofabrowser.browser.UrlInput
+import app.sofabrowser.data.Bookmark
+import app.sofabrowser.data.BookmarkFile
+import app.sofabrowser.data.BookmarkSort
 import app.sofabrowser.data.Db
 import app.sofabrowser.data.Favicons
 import app.sofabrowser.data.Folder
@@ -44,6 +48,7 @@ import app.sofabrowser.data.FolderTree
 import app.sofabrowser.screen.padded
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.sign
 
 /**
  * History or bookmarks as one focusable list. Returns the chosen URL in [SearchActivity.EXTRA_URL].
@@ -51,9 +56,10 @@ import java.util.Date
  * Only the rows on screen exist as views (a [ListView]), and an icon is looked up when its row is shown, so a list of
  * thousands of imported bookmarks costs about what a screenful does.
  *
- * Bookmarks show one folder at a time ([EXTRA_FOLDER] to start in one): an "Up to…" row, its folders A to Z, then its
- * bookmarks newest first. Everything works with D-pad, OK and Back. Back retraces the folders visited (the trail)
- * before leaving the screen; the Up row goes to the folder this one is in. Every action leaves focus on a row in sight.
+ * Bookmarks show one folder at a time ([EXTRA_FOLDER] to start in one): an "Up to…" row, then its folders and bookmarks
+ * in one order, as desktop browsers have them (Reorder carries a row, Sort orders a folder once). Everything works with
+ * D-pad, OK and Back. Back retraces the folders visited (the trail) before leaving the screen; the Up row goes to the folder
+ * this one is in. Every action leaves focus on a row in sight.
  */
 class ListActivity : Activity() {
 
@@ -85,11 +91,18 @@ class ListActivity : Activity() {
     private val trail = ArrayList<Step>()
     private var headerFor: Boolean? = null
 
+    /** The row being reordered, the rows as they were when it was picked up, and how far from the top it was then. */
+    private var carried: Item? = null
+    private var beforeCarry: List<Item> = emptyList()
+    private var carryTop: Int? = null
+
     private sealed interface Item { val key: String? get() = null }
     private class Header(val label: String) : Item
     private class UpRow(val label: String) : Item { override val key get() = UP }
     private class FolderRow(val folder: Folder, val detail: String) : Item { override val key get() = folderKey(folder.id) }
-    private class Entry(val id: Long, val title: String, val url: String, val meta: String?, val delete: () -> Unit) : Item {
+    /** A page: a bookmark ([row]) or a visit in History. */
+    private class Entry(val id: Long, val title: String, val url: String, val meta: String?, val row: Bookmark? = null,
+                        val delete: () -> Unit) : Item {
         override val key get() = "url:$url"
     }
 
@@ -124,7 +137,7 @@ class ListActivity : Activity() {
             isVerticalScrollBarEnabled = false
             clipChildren = false
             clipToPadding = false
-            setPadding(0, 0, 0, 72.px)
+            setPadding(0, 0, 0, LIST_END.px)
             adapter = this@ListActivity.adapter
         }
         // A row shows its buttons while it, or one of them, has focus. Checked once focus has settled, as a row being
@@ -179,10 +192,12 @@ class ListActivity : Activity() {
             // A folder deleted while away (a backup restored, say) leaves the top level on screen.
             if (folder != null && tree[folder] == null) folder = null
             folder?.let { items += UpRow(getString(R.string.folder_up, name(tree[it]?.parent))) }
-            tree.children(folder).forEach { f ->
-                items += FolderRow(f, FolderText.contents(this, tree.children(f.id).size, counts[f.id] ?: 0))
+            db.rows(folder, tree = tree).forEach { row ->
+                items += when (row) {
+                    is Folder -> FolderRow(row, FolderText.contents(this, tree.children(row.id).size, counts[row.id] ?: 0))
+                    is Bookmark -> Entry(row.id, row.title, row.url, null, row) { db.removeBookmark(row.url) }
+                }
             }
-            db.bookmarks(folder).forEach { b -> items += Entry(b.id, b.title, b.url, null) { db.removeBookmark(b.url) } }
             showFolder()
         }
         adapter.items = items
@@ -214,6 +229,7 @@ class ListActivity : Activity() {
         headerFor = top
         headerButtons.removeAllViews()
         addHeaderButton(getString(R.string.folder_new)) { newFolder() }
+        addHeaderButton(getString(R.string.bookmarks_sort)) { sort() }
         if (top) {
             addHeaderButton(getString(R.string.bookmarks_transfer)) { transfer.showMenu() }
             addHeaderButton(getString(R.string.delete_all)) { confirmDeleteAll() }
@@ -353,6 +369,7 @@ class ListActivity : Activity() {
     // Keys: Back retraces the folders, Menu opens a row's actions (as a long press of OK does), Channel pages.
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (carried != null && carryKey(event)) return true
         val down = event.action == KeyEvent.ACTION_DOWN
         when (event.keyCode) {
             KeyEvent.KEYCODE_MENU -> {
@@ -384,10 +401,11 @@ class ListActivity : Activity() {
     /** A row's actions as a list (long press of OK, or Menu): the same as its buttons. */
     private fun actions(item: Item) {
         val choices = when (item) {
-            is FolderRow -> listOf(R.string.move to { move(item) }, R.string.folder_rename to { rename(item.folder) },
-                R.string.delete to { deleteFolder(item.folder, here = false) })
+            is FolderRow -> listOfNotNull(reorderChoice(item), R.string.move_to_folder to { move(item) },
+                R.string.folder_rename to { rename(item.folder) }, R.string.delete to { deleteFolder(item.folder, here = false) })
             is Entry -> if (history) listOf(R.string.delete to { remove(item) })
-                else listOf(R.string.move to { move(item) }, R.string.delete to { remove(item) })
+                else listOfNotNull(reorderChoice(item), R.string.move_to_folder to { move(item) }, R.string.edit to { edit(item) },
+                    R.string.delete to { remove(item) })
             else -> return
         }
         val title = when (item) { is FolderRow -> item.folder.title; is Entry -> item.title.ifBlank { item.url } }
@@ -395,6 +413,10 @@ class ListActivity : Activity() {
             .setItems(choices.map { getString(it.first) }.toTypedArray()) { _, which -> choices[which].second() }
             .show()
     }
+
+    /** Reorder, when the folder holds another row to change places with. */
+    private fun reorderChoice(item: Item): Pair<Int, () -> Unit>? =
+        if (adapter.rowCount > 1) R.string.bookmark_reorder to { pickUp(item) } else null
 
     private fun remove(entry: Entry) = guardHistory {
         val at = adapter.items.indexOf(entry).takeIf { it >= 0 } ?: return@guardHistory
@@ -417,15 +439,25 @@ class ListActivity : Activity() {
      * merges changes made within ~100 ms into one event on their common parent, and TalkBack ignores that event
      * when the parent isn't the live region, so the line must not change in the same moment as the list.
      */
-    private fun notice(text: String) {
+    private fun notice(text: String, stay: Boolean = false) {
         notice.removeCallbacks(hideNotice)
-        notice.postDelayed({
+        showNotice?.let(notice::removeCallbacks)
+        showNotice = Runnable {
             notice.background = Ui.rounded(0xE6000000.toInt(), 16)
             notice.setTextColor(Color.WHITE)
             notice.text = ""
             notice.text = text
-            notice.postDelayed(hideNotice, NoticeTime.ms(text))
-        }, NOTICE_DELAY_MS)
+            if (!stay) notice.postDelayed(hideNotice, NoticeTime.ms(text))
+        }.also { notice.postDelayed(it, NOTICE_DELAY_MS) }
+    }
+
+    private var showNotice: Runnable? = null
+
+    /** Hides the line now, with a message still on its way. */
+    private fun clearNotice() {
+        showNotice?.let(notice::removeCallbacks)
+        notice.removeCallbacks(hideNotice)
+        hideNotice.run()
     }
 
     private fun newFolder() {
@@ -627,6 +659,195 @@ class ListActivity : Activity() {
         notice(getString(R.string.folder_moved_to, db.folderTree()[to]?.title ?: getString(R.string.bookmarks)))
     }
 
+    /**
+     * A bookmark's name and address. An empty name keeps the old one, an empty address the old address; an address is
+     * typed as in the search box (a bare domain is enough), but words that would make a search are refused, and so is an
+     * address another bookmark has (one place per address), with the dialog kept open.
+     */
+    private fun edit(entry: Entry) {
+        val top = rowTop(entry.key)
+        val nameField = EditText(this).apply {
+            hint = getString(R.string.tile_name)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = EditorInfo.IME_ACTION_NEXT
+            setText(entry.title)
+            setSelection(text.length)
+        }
+        val addressField = EditText(this).apply {
+            hint = getString(R.string.tile_address)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            setText(entry.url)
+        }
+        val problem = Ui.text(this, 24, Ui.p.text).apply {
+            visibility = View.GONE
+            setPadding(0, 16.px, 0, 0)
+            A11y.announced(this)
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(nameField)
+            addView(addressField)
+            addView(problem)
+        }
+        val d = Ui.dialog(this).setTitle(R.string.bookmark_edit_title)
+            .setView(padded(this, box))
+            .setPositiveButton(R.string.folder_save, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        d.setOnShowListener {
+            val ok = d.getButton(AlertDialog.BUTTON_POSITIVE)
+            fun refuse(text: String) {
+                problem.text = text
+                problem.visibility = View.VISIBLE
+                addressField.requestFocus()
+            }
+            ok.setOnClickListener {
+                val typed = addressField.text.toString().trim()
+                val engine = Prefs(this).searchEngine
+                val url = if (typed.isEmpty()) entry.url else UrlInput.canonical(UrlInput.resolve(typed, engine))
+                val title = nameField.text.toString().replace(Regex("\\s+"), " ").trim().ifEmpty { entry.title }
+                val other = db.bookmarkPlace(url)?.takeIf { it.first != entry.id }
+                when {
+                    !BookmarkFile.isWeb(url) || typed.isNotEmpty() && url == engine.searchUrl(typed) ->
+                        refuse(getString(R.string.bookmark_address_not_web))
+                    other != null -> refuse(getString(R.string.bookmark_address_taken, name(other.second)))
+                    // Taken in the meantime (an import running): the same answer.
+                    !db.updateBookmark(entry.id, title, url) -> refuse(getString(R.string.bookmark_address_taken, getString(R.string.bookmarks)))
+                    else -> {
+                        d.dismiss()
+                        load(key = "url:$url", top = top)
+                    }
+                }
+            }
+            // The keyboard's Done saves, as Save does; so does Enter on a keyboard in the address, heard as it goes down.
+            addressField.setOnEditorActionListener { _, action, event ->
+                when {
+                    action == EditorInfo.IME_ACTION_DONE -> { ok.performClick(); true }
+                    event?.keyCode == KeyEvent.KEYCODE_ENTER -> { if (event.action == KeyEvent.ACTION_DOWN) ok.performClick(); true }
+                    else -> false
+                }
+            }
+        }
+        d.show()
+    }
+
+    /** Puts the folder on screen in an order picked from a list, once: its folders, then its bookmarks. */
+    private fun sort() {
+        val orders = listOf(
+            Triple(R.string.bookmarks_sort_name, BookmarkSort.NAME, R.string.bookmarks_sorted_name),
+            Triple(R.string.bookmarks_sort_newest, BookmarkSort.NEWEST, R.string.bookmarks_sorted_newest),
+            Triple(R.string.bookmarks_sort_oldest, BookmarkSort.OLDEST, R.string.bookmarks_sorted_oldest),
+        )
+        Ui.dialog(this).setTitle(getString(R.string.bookmarks_sort_title, name(folder)))
+            .setItems(orders.map { getString(it.first) }.toTypedArray()) { _, which ->
+                val (_, by, done) = orders[which]
+                db.sort(folder, by)
+                load()
+                notice(getString(done))
+            }
+            .show()
+    }
+
+    // Reorder: a row is picked up, carried with ▲▼ anywhere in the folder's list (folders and bookmarks share one order),
+    // and put down with OK, which stores the new order; Back puts it back where it was. As the start page's Move and
+    // Settings' lists do.
+
+    private fun pickUp(item: Item) {
+        val at = adapter.items.indexOf(item).takeIf { it >= 0 } ?: return
+        carried = item
+        beforeCarry = adapter.items
+        carryTop = rowTopAt(at)
+        carrying(true)
+        // A row low on the screen goes up above the hint line as it is picked up.
+        val height = list.getChildAt(at - list.firstVisiblePosition)?.height ?: 0
+        showRows(at, carryTop?.coerceAtMost((list.height - height - CARRY_END.px).coerceAtLeast(0)))
+        notice(getString(R.string.menu_hint_moving), stay = true)
+    }
+
+    /**
+     * Room under the rows for the hint line while a row is carried. The list ends above it then (clipped at its padding),
+     * so no row, carried or not, is drawn under the hint; otherwise the rows may run on into the room under the last one.
+     */
+    private fun carrying(on: Boolean) {
+        list.clipToPadding = on
+        list.setPadding(0, 0, 0, (if (on) CARRY_END else LIST_END).px)
+    }
+
+    /** Keys while a row is carried: ▲▼ move it a row, Channel a screen, OK puts it down, Back puts it back. */
+    private fun carryKey(event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (down) step(if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN -> if (down) {
+                val screen = (list.lastVisiblePosition - list.firstVisiblePosition).coerceAtLeast(1)
+                step(if (event.keyCode == KeyEvent.KEYCODE_CHANNEL_UP || event.keyCode == KeyEvent.KEYCODE_PAGE_UP) -screen else screen)
+            }
+            // Its release reaches the row unpressed, so it opens nothing.
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A ->
+                if (down && event.repeatCount == 0) putDown()
+            // On release, as Back always acts here.
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE -> if (!down) putBack()
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_TAB -> Unit
+            else -> return false
+        }
+        return true
+    }
+
+    private fun step(by: Int) {
+        val item = carried ?: return
+        val from = adapter.items.indexOf(item)
+        val to = (from + by).coerceIn(adapter.rowRange)
+        val row = list.getChildAt(from - list.firstVisiblePosition)
+        if (to == from) {
+            // First or last row already: a small nudge says so.
+            row?.animate()?.translationY(by.sign * 10.px.toFloat())?.setDuration(70)?.withEndAction {
+                row.animate().translationY(0f).setDuration(110).start()
+            }?.start()
+            return
+        }
+        adapter.items = ArrayList(adapter.items).apply { removeAt(from); add(to, item) }
+        // The row goes up or down the screen with its place, and stops near the edge, where the list scrolls instead.
+        val top = row?.let { r ->
+            (r.top + (to - from) * (r.height + list.dividerHeight)).coerceIn(FOCUS_MARGIN.px, (list.height - r.height - CARRY_END.px).coerceAtLeast(FOCUS_MARGIN.px))
+        }
+        showRows(to, top)
+    }
+
+    private fun putDown() {
+        val item = carried ?: return
+        val at = adapter.items.indexOf(item)
+        carried = null
+        clearNotice()
+        if (adapter.items != beforeCarry) {
+            db.arrange(adapter.items.mapNotNull { (it as? FolderRow)?.folder ?: (it as? Entry)?.row })
+            // The Move list reads the folders' order from the tree.
+            if (item is FolderRow) tree = db.folderTree()
+        }
+        beforeCarry = emptyList()
+        carrying(false)
+        showRows(at, rowTopAt(at))
+    }
+
+    private fun putBack() {
+        val item = carried ?: return
+        carried = null
+        clearNotice()
+        adapter.items = beforeCarry
+        beforeCarry = emptyList()
+        carrying(false)
+        showRows(adapter.items.indexOf(item), carryTop)
+    }
+
+    /** Draws the rows again (the carried one lit, the others dimmed while one is) with focus on the row at [at]. */
+    private fun showRows(at: Int, top: Int?) {
+        park()
+        adapter.notifyDataSetChanged()
+        focusRow(at, top)
+    }
+
     private fun dayLabel(t: Long): String = when (Dates.daysBetween(t, System.currentTimeMillis())) {
         0 -> getString(R.string.today)
         1 -> getString(R.string.yesterday)
@@ -636,6 +857,20 @@ class ListActivity : Activity() {
     /** The list's rows: day headings (History) and rows, each kind made once per visible slot and reused. */
     private inner class Rows : BaseAdapter() {
         var items: List<Item> = emptyList()
+            set(value) {
+                field = value
+                rowCount = value.count { it is FolderRow || it is Entry }
+                val first = value.indexOfFirst { it is FolderRow || it is Entry }
+                rowRange = if (first < 0) IntRange.EMPTY else first until first + rowCount
+            }
+
+        /** How many folders and pages there are, the Up row and day headings left out. */
+        var rowCount = 0
+            private set
+
+        /** Where the folders and bookmarks are (all the rows after the Up row): a reorder carries a row anywhere in it. */
+        var rowRange = IntRange.EMPTY
+            private set
 
         override fun getCount() = items.size
         override fun getItem(position: Int) = items[position]
@@ -663,6 +898,9 @@ class ListActivity : Activity() {
      * a row that changed its layout while focused would lose its focus inside the list.
      */
     private inner class RowButton(context: Context, icon: Int, word: Int, onClick: () -> Unit) : FrameLayout(context) {
+        /** The button's word, shown and said. */
+        var word: Int = word
+            set(value) { if (value != field) { field = value; label.setText(value); contentDescription = context.getString(value) } }
         private val image = ImageView(context).apply { setImageResource(icon); setColorFilter(Ui.p.textMid, PorterDuff.Mode.SRC_IN) }
         private val circle = FrameLayout(context).apply {
             background = Ui.fillSelector(Ui.p.fillFocused, Ui.p.focus, 40)
@@ -699,7 +937,8 @@ class ListActivity : Activity() {
 
     /**
      * One row: the body (OK opens the page, the folder, or the folder above) and, to its right, its buttons, shown
-     * while the row has focus: Move, Rename (folders) and Delete, Delete always last.
+     * while the row has focus: Reorder (when there is another row), Move to folder, Rename (folders) or Edit
+     * (bookmarks), and Delete, always last.
      */
     private inner class RowView(context: Context) : LinearLayout(context) {
         var item: Item? = null
@@ -711,6 +950,10 @@ class ListActivity : Activity() {
             ellipsize = TextUtils.TruncateAt.MIDDLE
             setPadding(0, 10.px, 0, 0)
         }
+        /** ▲▼ at the end of the row while it is carried. */
+        private val arrows = ImageView(context).apply { setImageResource(R.drawable.ic_swap_vert); setColorFilter(Ui.BRAND); visibility = GONE }
+        private val normal = Ui.fillSelector(Ui.p.fill, Ui.p.fillFocused, 16)
+        private val lifted = Ui.rounded(Ui.p.fillFocused, 16, Ui.BRAND, 4)
         private val body = LinearLayout(context).apply {
             tag = BODY
             orientation = HORIZONTAL
@@ -718,10 +961,12 @@ class ListActivity : Activity() {
             isFocusable = true
             isClickable = true
             isLongClickable = true
-            background = Ui.fillSelector(Ui.p.fill, Ui.p.fillFocused, 16)
+            background = normal
             foreground = Ui.focusBorder(16)
             setPadding(40.px, 0, 40.px, 0)
             setOnClickListener {
+                // A click while a row is carried (a mouse) puts it down, as OK does.
+                if (carried != null) return@setOnClickListener putDown()
                 when (val i = item) {
                     is Entry -> {
                         setResult(RESULT_OK, Intent().putExtra(SearchActivity.EXTRA_URL, i.url))
@@ -732,11 +977,16 @@ class ListActivity : Activity() {
                     else -> Unit
                 }
             }
-            setOnLongClickListener { item?.let(::actions); item is Entry || item is FolderRow }
+            setOnLongClickListener { if (carried == null) item?.let(::actions); item is Entry || item is FolderRow }
         }
-        private val moveButton = RowButton(context, R.drawable.ic_move, R.string.move) { item?.let(::move) }
-        private val renameButton = RowButton(context, R.drawable.ic_edit, R.string.folder_rename) {
-            (item as? FolderRow)?.let { rename(it.folder) }
+        private val reorderButton = RowButton(context, R.drawable.ic_swap_vert, R.string.bookmark_reorder) { item?.let(::pickUp) }
+        private val moveButton = RowButton(context, R.drawable.ic_move, R.string.move_to_folder) { item?.let(::move) }
+        private val editButton = RowButton(context, R.drawable.ic_edit, R.string.folder_rename) {
+            when (val i = item) {
+                is FolderRow -> rename(i.folder)
+                is Entry -> edit(i)
+                else -> Unit
+            }
         }
         private val deleteButton = RowButton(context, R.drawable.ic_delete, R.string.delete) {
             when (val i = item) {
@@ -751,7 +1001,7 @@ class ListActivity : Activity() {
             visibility = View.INVISIBLE
             // As wide as a row's most buttons, so bodies line up whatever their row holds.
             clipChildren = false
-            minimumWidth = if (history) 80.px else (3 * 80 + 2 * 16).px
+            minimumWidth = if (history) 80.px else (4 * 80 + 3 * 16).px
         }
 
         init {
@@ -764,8 +1014,10 @@ class ListActivity : Activity() {
             texts.addView(title)
             texts.addView(meta)
             body.addView(texts, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            body.addView(arrows, LayoutParams(48.px, 48.px).apply { marginStart = 24.px })
+            A11y.skip(arrows)
             addView(body, LayoutParams(0, ROW_HEIGHT.px, 1f))
-            listOf(moveButton, renameButton, deleteButton).forEachIndexed { i, b ->
+            listOf(reorderButton, moveButton, editButton, deleteButton).forEachIndexed { i, b ->
                 buttons.addView(b, LayoutParams(80.px, 80.px).apply { if (i > 0) marginStart = 16.px })
             }
             addView(buttons, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = 24.px })
@@ -801,15 +1053,26 @@ class ListActivity : Activity() {
             if (folderLike) icon.setColorFilter(Ui.p.textMid, PorterDuff.Mode.SRC_IN) else icon.clearColorFilter()
             meta.visibility = if (i is UpRow) View.GONE else View.VISIBLE
             (body.layoutParams as LayoutParams).height = (if (i is UpRow) UP_HEIGHT else ROW_HEIGHT).px
-            // A screen reader hears a folder as one button with what it holds; a page reads its title and address.
-            body.contentDescription = when (i) {
-                is FolderRow -> "${i.folder.title}, ${getString(R.string.folder_word)}, ${i.detail}"
-                is UpRow -> i.label
+            val lift = carried === i
+            body.background = if (lift) lifted else normal
+            arrows.visibility = if (lift) View.VISIBLE else View.GONE
+            // While one row is carried, the others stand back.
+            alpha = if (carried != null && !lift) 0.45f else 1f
+            // A screen reader hears a folder as one button with what it holds; a page reads its title and address; the
+            // carried row says where it is in the list.
+            body.contentDescription = when {
+                lift -> "${title.text}, " + getString(R.string.a11y_moving,
+                    adapter.items.indexOf(i) - adapter.rowRange.first + 1, adapter.rowCount)
+                i is FolderRow -> "${i.folder.title}, ${getString(R.string.folder_word)}, ${i.detail}"
+                i is UpRow -> i.label
                 else -> null
             }
             A11y.role(body, if (folderLike) A11y.BUTTON else null)
-            moveButton.visibility = if (i is FolderRow || i is Entry && !history) View.VISIBLE else View.GONE
-            renameButton.visibility = if (i is FolderRow) View.VISIBLE else View.GONE
+            val arrangeable = i is FolderRow || i is Entry && !history
+            reorderButton.visibility = if (arrangeable && adapter.rowCount > 1) View.VISIBLE else View.GONE
+            moveButton.visibility = if (arrangeable) View.VISIBLE else View.GONE
+            editButton.visibility = if (arrangeable) View.VISIBLE else View.GONE
+            editButton.word = if (i is FolderRow) R.string.folder_rename else R.string.edit
             deleteButton.visibility = if (i is FolderRow || i is Entry) View.VISIBLE else View.GONE
             // A reused row starts as an unfocused one.
             if (!body.hasFocus()) { body.animate().cancel(); body.scaleX = 1f; body.scaleY = 1f }
@@ -821,12 +1084,12 @@ class ListActivity : Activity() {
 
         /** Shows the buttons while the row has focus. */
         fun active(has: Boolean) {
-            buttons.visibility = if (has && item !is UpRow) View.VISIBLE else View.INVISIBLE
+            buttons.visibility = if (has && item !is UpRow && carried == null) View.VISIBLE else View.INVISIBLE
         }
     }
 
     /** A list that keeps the focused row [margin] away from its top and bottom edges, as [FocusScrollView] does. */
-    private class FocusListView(context: Context, private val margin: Int = 120.px) : ListView(context) {
+    private class FocusListView(context: Context, private val margin: Int = FOCUS_MARGIN.px) : ListView(context) {
         // ListView keeps this much of the next row in sight when the arrows move focus (its "scroll preview").
         override fun getVerticalFadingEdgeLength() = margin
 
@@ -908,6 +1171,11 @@ class ListActivity : Activity() {
         private const val ROW_HEIGHT = 136
         private const val UP_HEIGHT = 104
         private const val LABEL_WIDTH = 240
+        /** How far the focused row stays from the list's top and bottom edges. */
+        private const val FOCUS_MARGIN = 120
+        /** Room under the last row; more while a row is carried, so the hint line below never covers it. */
+        private const val LIST_END = 72
+        private const val CARRY_END = 150
         private const val STATE_FOLDER = "folder"
         private const val STATE_TRAIL = "trail"
         private const val STATE_KEYS = "trail-keys"
