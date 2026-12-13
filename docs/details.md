@@ -7,7 +7,8 @@ Everything Sofa does, what it sends where, and how its blocking and video work. 
 
 - **A mouse pointer on the D-pad**, with hover, drag, and scrolling by pushing against the screen edge. Hold OK
   on a link or image to open it in a new tab or another app, copy or share its address, download it, or set a
-  picture as the start page background.
+  picture as the start page background. A magnet link you click opens Android's app picker, so a torrent app can
+  take it; other links to apps you click ask first, and pages can't open other apps by themselves.
 - **Tabs**, in a strip at the top of the menu: up to 10, with private ones kept apart. Only the tab you look at
   runs; the others wait, and a page left out of sight for 10 minutes, or on a TV short of memory, loads again when
   you come back to it. Tabs with the same title show their addresses.

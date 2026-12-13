@@ -29,6 +29,12 @@ class NavigationGuard {
         inputUnattended = input
     }
 
+    /**
+     * Whether a navigation WebView reports with a [gesture] comes from the user's own press. A tap Sofa made on its own
+     * ("Watch by itself") gives the page a real gesture too, but nobody pressed anything.
+     */
+    fun pressed(gesture: Boolean): Boolean = gesture && inputUnattended != input
+
     /** The page asked for a window (before its address is known), on the current press if [gesture]. */
     fun windowRequested(gesture: Boolean) {
         if (gesture) inputAskingWindow = input

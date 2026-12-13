@@ -1,5 +1,6 @@
 package app.sofabrowser.screen
 
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -18,6 +19,7 @@ import app.sofabrowser.ui.HomeBackground
 import app.sofabrowser.ui.HomePicture
 import app.sofabrowser.ui.PictureSize
 import app.sofabrowser.ui.PinPad
+import app.sofabrowser.ui.question
 import jp.hazuki.yuzubrowser.adblock.core.ContentRequest
 
 /**
@@ -120,8 +122,23 @@ class LinkActions(private val s: Screen, private val downloads: DownloadStarter)
         s.toast(R.string.background_setting)
     }
 
+    /**
+     * A link to another app the user clicked on a page: asks first, since an ad clicked by mistake shouldn't land in
+     * an app or a store. Cancel has the focus, so pressing OK again by habit leaves the page as it was.
+     */
+    fun askOpenElsewhere(url: String) {
+        val question = activity.getString(R.string.app_link_question, LinkMenu.title(url, null))
+        s.dialog().setPositiveButton(R.string.link_open_elsewhere) { _, _ -> openElsewhere(url) }
+            .setNeutralButton(R.string.link_copy) { _, _ -> copy(url, R.string.link_copied) }
+            .setNegativeButton(R.string.cancel, null)
+            .question(question).apply {
+                show()
+                getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+            }
+    }
+
     /** Android's chooser for [url], without Sofa in it. */
-    private fun openElsewhere(url: String) {
+    fun openElsewhere(url: String) {
         val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
         startOutside(view, R.string.link_open_elsewhere)
     }
