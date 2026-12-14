@@ -72,9 +72,6 @@ object DnsMessage {
         return Answer(rcode, addresses, if (addresses.isEmpty()) 0 else ttl)
     }
 
-    /** A message's id. */
-    fun id(msg: ByteArray) = (msg[0].toInt() and 0xFF shl 8) or (msg[1].toInt() and 0xFF)
-
     /** Whether a response says it was cut short (the TC bit): plain DNS then asks again over TCP. */
     fun isTruncated(msg: ByteArray) = msg.size >= 12 && msg[2].toInt() and 0x02 != 0
 

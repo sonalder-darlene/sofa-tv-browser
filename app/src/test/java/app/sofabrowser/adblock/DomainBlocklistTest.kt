@@ -5,12 +5,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.BufferedReader
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 class DomainBlocklistTest {
 
-    private fun listOf(text: String) = DomainBlocklist.parse(text.trimIndent().reader().buffered())
+    private fun listOf(text: String) = parse(text.trimIndent().reader().buffered())
+
+    /** A list of the domains that [reader]'s lines block ([DomainBlocklist.parseLine]). */
+    private fun parse(reader: BufferedReader): DomainBlocklist {
+        val hashes = DomainBlocklist.Hashes()
+        reader.forEachLine { raw -> DomainBlocklist.parseLine(raw)?.let { hashes += DomainBlocklist.fnv1a(it) } }
+        return DomainBlocklist.of(hashes)
+    }
 
     @Test
     fun parsesHostsAbpAndPlainLines() {
@@ -89,7 +97,7 @@ class DomainBlocklistTest {
     fun aListLargerThanTheFirstArrayIsReadWholeWithRepeatsCountedOnce() {
         // 40,000 lines, past the collector's first 16,384 slots, each domain twice.
         val text = (1..20_000).joinToString("\n") { "d$it.test\n0.0.0.0 d$it.test" }
-        val list = DomainBlocklist.parse(text.reader().buffered())
+        val list = parse(text.reader().buffered())
         assertEquals(20_000, list.size)
         assertTrue(list.isBlocked("d1.test") && list.isBlocked("www.d20000.test"))
         assertFalse(list.isBlocked("d20001.test"))

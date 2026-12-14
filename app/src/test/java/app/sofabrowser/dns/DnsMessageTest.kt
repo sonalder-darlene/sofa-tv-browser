@@ -8,6 +8,9 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 
+/** A message's id, for the tests (Sofa compares the id bytes as they are, in [DnsMessage.answers]). */
+internal fun DnsMessage.id(msg: ByteArray) = (msg[0].toInt() and 0xFF shl 8) or (msg[1].toInt() and 0xFF)
+
 class DnsMessageTest {
 
     @Test
