@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.webkit.CookieManager
+import android.webkit.MimeTypeMap
 import app.sofabrowser.R
 import app.sofabrowser.adblock.AdBlocker
 import app.sofabrowser.adblock.SiteBlockedException
@@ -383,8 +384,14 @@ object DownloadEngine {
             }
             if (!append && code != 206) d.validator = conn.getHeaderField("ETag") ?: conn.getHeaderField("Last-Modified")
             if (d.target == null) {
-                Http.filenameFromContentDisposition(conn.getHeaderField("Content-Disposition"))?.let { d.name = Http.safeFileName(it) }
-                if (d.mime.isNullOrBlank() || d.mime == "application/octet-stream") {
+                val server = Http.filenameFromContentDisposition(conn.getHeaderField("Content-Disposition"))
+                val name = Http.nameAfterServer(d.name, server)
+                val kept = server != null && name == d.name && Http.safeFileName(server) != d.name
+                d.name = name
+                if (kept) {
+                    // The server's name would have changed the type the user agreed to: its type goes with it.
+                    Http.extensionOf(name)?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }?.let { d.mime = it }
+                } else if (d.mime.isNullOrBlank() || d.mime == "application/octet-stream") {
                     conn.contentType?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() && it != "application/octet-stream" }?.let { d.mime = it }
                 }
                 val target = DownloadStorage.create(app, d.name, d.mime)
