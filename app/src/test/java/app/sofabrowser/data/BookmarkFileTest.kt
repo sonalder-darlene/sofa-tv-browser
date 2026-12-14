@@ -441,4 +441,19 @@ class BookmarkFileTest {
         ), chromium.entries.map { Triple(it.title, it.url, it.folder) })
         assertEquals(1, chromium.skipped)
     }
+
+    @Test(timeout = 10_000) fun craftedFilesReadInLinearTime() {
+        val n = 1_000_000
+        assertEquals(0, BookmarkFile.read("<a ".repeat(n), now).entries.size)
+        assertEquals(0, BookmarkFile.read("<h3 ".repeat(n), now).entries.size)
+        assertEquals(0, BookmarkFile.read("<dl ".repeat(n), now).entries.size)
+        val title = BookmarkFile.read("<DT><A HREF=\"https://a.example/\">" + "<".repeat(n) + "</A>", now).entries.single().title
+        assertEquals(500, title.length)
+    }
+
+    @Test fun aLongIconAttributeStillReads() {
+        val icon = "data:image/png;base64," + "QUJD".repeat(5_000)
+        val c = BookmarkFile.read("<DL><p><DT><A HREF=\"https://a.example/\" ICON=\"$icon\">A</A></DL>", now)
+        assertEquals(listOf("https://a.example/"), c.entries.map { it.url })
+    }
 }

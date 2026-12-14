@@ -49,12 +49,12 @@ object BookmarkFile {
      * list opening (5) or closing (6).
      */
     private val token = Regex(
-        """<a\s([^>]*)>(.*?)(?:</a\s*>|(?=<a\s|<dt|<h3|</?dl))""" +
-            """|<h3(\s[^>]*)?>(.*?)(?:</h3\s*>|(?=<a\s|<dt|<h3|</?dl))""" +
-            """|(<dl\b[^>]*>)|(</dl\s*>)""",
+        """<a\s([^<>]*)>(.*?)(?:</a\s*>|(?=<a\s|<dt|<h3|</?dl))""" +
+            """|<h3(\s[^<>]*)?>(.*?)(?:</h3\s*>|(?=<a\s|<dt|<h3|</?dl))""" +
+            """|(<dl\b[^<>]*>)|(</dl\s*>)""",
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val attributes = HashMap<String, Regex>()
-    private val tag = Regex("<[^>]*>")
+    private val tag = Regex("<[^<>]*>")
     private val space = Regex("\\s+")
     private val entity = Regex("&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z]{2,8});")
 
