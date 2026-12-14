@@ -67,6 +67,8 @@ class Prefs(context: Context) {
     var strongerAsked by boolean("stronger_asked", false)
     var cookies by boolean("cookies", true)
     var blockThirdPartyCookies by boolean("block_3p_cookies", true)
+    /** Answers "reject" for the user when a site asks about cookies (ConsentRefusal). Never accepts. */
+    var refuseCookieBanners by boolean("refuse_cookie_banners", true)
     /**
      * Sends the Global Privacy Control signal. Off by default: like the old Do Not Track header (which Sofa
      * never sends), it is set by few browsers and so makes a visitor easier to single out.

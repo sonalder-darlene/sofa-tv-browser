@@ -138,6 +138,8 @@
     <string name="link_blocked">Sofa doesn\'t open other apps from web pages</string>
     <string name="popup_blocked">Pop-up blocked</string>
     <string name="popup_blocked_allow">Blocked a pop-up. To open it, use Allow once in the menu.</string>
+    <string name="cookie_banner_refused">Cookie banner refused</string>
+    <string name="cookie_banner_hidden">Cookie banner hidden</string>
     <string name="redirect_blocked_allow">Blocked a redirect. To follow it, use Allow once in the menu.</string>
     <string name="allow_once">Allow once</string>
     <string name="page_held_allow">Out of sight, this page tried to open %1$s. To open it, use Allow once in the menu.</string>

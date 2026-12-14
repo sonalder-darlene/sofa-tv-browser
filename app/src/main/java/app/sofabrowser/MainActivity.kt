@@ -427,6 +427,7 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
         override fun onBlockedLink(url: String) { if (inSight) this@MainActivity.onBlockedLink(url) }
         override fun onPopupBlocked(url: String?) { if (inSight) this@MainActivity.onPopupBlocked(url) }
         override fun onRedirectBlocked() { if (inSight) this@MainActivity.onRedirectBlocked() }
+        override fun onCookieBannerRefused(hiddenOnly: Boolean) { if (inSight) this@MainActivity.onCookieBannerRefused(hiddenOnly) }
         // The page renderer is shared, so every loaded tab hears of it: those out of sight keep only their address.
         override fun onRendererGone() { if (inSight) this@MainActivity.onRendererGone() else tab.drop(history = false) }
     }
@@ -753,6 +754,9 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
     override fun onPopupBlocked(url: String?) = toast(if (url != null) R.string.popup_blocked_allow else R.string.popup_blocked)
 
     override fun onRedirectBlocked() = toast(R.string.redirect_blocked_allow)
+
+    override fun onCookieBannerRefused(hiddenOnly: Boolean) =
+        toast(if (hiddenOnly) R.string.cookie_banner_hidden else R.string.cookie_banner_refused)
 
     override fun onRendererGone() {
         if (BuildConfig.DEBUG) android.util.Log.d("SofaTabs", "renderer gone")

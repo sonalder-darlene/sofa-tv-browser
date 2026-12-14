@@ -64,6 +64,23 @@ headers, parameters or redirects, page-wide exceptions, safer cache reading, and
 (lists, element hiding, settings) is new and under Sofa's licence. No Fulguris code under its CPAL-1.0 or MPL-2.0
 licences is included.
 
+## DuckDuckGo autoconsent (cookie banner refusal)
+
+`app/src/main/assets/autoconsent.js` is DuckDuckGo's autoconsent engine, version 18.23.0
+(https://github.com/duckduckgo/autoconsent, npm package `@duckduckgo/autoconsent`), and
+`app/src/main/assets/autoconsent-rules.json.gz` is its rule set (`rules/compact-rules.json`). Both are unmodified:
+`tools/update-autoconsent.sh` bundles the published package into one script and compresses the rules, at the versions
+pinned in `tools/autoconsent/package-lock.json`, so anyone can rebuild them and check they match. The source code of
+the engine is at the address above.
+
+> This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not
+> distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+The full licence text is in `LICENSE-MPL-2.0.txt`, also shipped in the app. The MPL allows these files to be
+distributed in a larger work under the GNU GPL (MPL 2.0, section 3.3); they stay under the MPL. The Kotlin code that
+loads them and talks to the engine (`app/src/main/java/app/sofabrowser/consent/`) is new and under Sofa's licence.
+`ConsentRules.kt` follows the logic of autoconsent's `filterCompactRules` (`lib/encoding.ts`), written again in Kotlin.
+
 ## AndroidX WebKit (`androidx.webkit`)
 
 Compiled into the app from the Android Open Source Project
