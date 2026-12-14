@@ -32,10 +32,11 @@ object Sites {
         return tld
     }
 
-    /** The host without its public suffix: "www.example.co.uk" gives "www.example", for "example.*" rules. */
+    /** The host without its public suffix: "www.example.co.uk" gives "www.example", for "example.*" rules; null for a suffix itself. */
     fun withoutSuffix(host: String): String? {
         val suffix = suffixOf(host) ?: return null
-        return host.substring(0, host.length - suffix.length - 1).ifEmpty { null }
+        val end = host.length - suffix.length - 1
+        return if (end <= 0) null else host.substring(0, end)
     }
 
     /** True when both hosts belong to the same site. */
