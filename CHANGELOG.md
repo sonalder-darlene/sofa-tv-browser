@@ -89,6 +89,9 @@
 
 - After an update, Sofa compiles its two built-in lists again only when they have changed, instead of on the first
   start after every update. (They have changed in this version, so this first update still does it once.)
+- **A smaller download**: about 2.16 MB instead of 2.34 MB. The built-in lists are stored in an order that packs
+  tighter (the same sites, the same blocking), the TV banner is a smaller picture with the same pixels, and some
+  data Sofa never reads is left out.
 
 ## 1.3.2 (2026-12-07)
 

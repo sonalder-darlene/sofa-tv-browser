@@ -58,6 +58,11 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        // Kotlin's .kotlin_builtins metadata: only kotlin-reflect reads it, and Sofa doesn't use kotlin-reflect.
+        resources.excludes += "kotlin/**"
+    }
+
     flavorDimensions += "distribution"
     productFlavors {
         // GitHub releases, F-Droid and other app stores all ship this APK. Its update checker is opt-in and
