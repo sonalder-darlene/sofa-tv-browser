@@ -30,6 +30,11 @@
 - With Stronger ad blocking, a page at the bare address of a shared hosting domain (such as `wordpress.com` or
   `github.io`) could make the ad blocker fail on rules written for "every country domain of a site".
 
+**Lighter**
+
+- After an update, Sofa compiles its two built-in lists again only when they have changed, instead of on the first
+  start after every update. (They have changed in this version, so this first update still does it once.)
+
 ## 1.3.2 (2026-12-07)
 
 **Scrolling**
