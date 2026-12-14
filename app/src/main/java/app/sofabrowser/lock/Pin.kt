@@ -7,10 +7,14 @@ import javax.crypto.spec.PBEKeySpec
 
 /**
  * The parental PIN: four digits, kept only as a salted PBKDF2 hash, with a pause that grows after wrong tries.
- * [data] is a preferences file of its own, so the PIN never travels with other settings; [now] is the wall clock,
- * so a pause survives a restart. No PIN set means nothing is locked.
+ * [data] is a preferences file of its own, so the PIN never travels with other settings.
+ *
+ * The pause runs on [elapsed], time since the TV started, which moving the TV's clock doesn't change; [boot] tells one
+ * start of the TV from the next. After a restart Sofa can't tell how much of a pause went by, so it starts again in
+ * full, unless it was seen to end before. [set] and [check] hash the PIN, which takes a moment: call them off the UI
+ * thread.
  */
-class Pin(private val data: MutableMap<String, String>, private val now: () -> Long = System::currentTimeMillis) {
+class Pin(private val data: MutableMap<String, String>, private val boot: () -> Long, private val elapsed: () -> Long) {
 
     val isSet get() = HASH in data
 
@@ -31,11 +35,18 @@ class Pin(private val data: MutableMap<String, String>, private val now: () -> L
     fun waitLeft(): Long {
         val fails = fails
         if (fails < FREE_TRIES) return 0
-        val last = data[LAST_FAIL]?.toLongOrNull() ?: 0L
-        val t = now()
-        // The clock was turned back: the pause starts again from now rather than being skipped.
-        if (t < last) { data[LAST_FAIL] = t.toString(); return pause(fails) }
-        return (last + pause(fails) - t).coerceAtLeast(0)
+        val t = elapsed()
+        val b = boot()
+        val last = data[FAIL_AT]?.toLongOrNull()
+        if (last == null || data[FAIL_BOOT]?.toLongOrNull() != b || t < last) {
+            // Another start of the TV (or a pause kept by a version that used the clock).
+            if (data[SERVED]?.toIntOrNull() == fails) return 0
+            failedAt(t, b)
+            return pause(fails)
+        }
+        val left = (last + pause(fails) - t).coerceAtLeast(0)
+        if (left == 0L && data[SERVED] != fails.toString()) data[SERVED] = fails.toString()
+        return left
     }
 
     sealed interface Result {
@@ -51,14 +62,20 @@ class Pin(private val data: MutableMap<String, String>, private val now: () -> L
         val salt = data[SALT]?.let(::unhex)
         val stored = data[HASH]?.let(::unhex)
         if (salt != null && stored != null && valid(pin) && MessageDigest.isEqual(hash(pin, salt), stored)) {
-            data.remove(FAILS)
-            data.remove(LAST_FAIL)
+            listOf(FAILS, FAIL_AT, FAIL_BOOT, SERVED, OLD_LAST_FAIL).forEach { data.remove(it) }
             return Result.Right
         }
         val f = fails + 1
         data[FAILS] = f.toString()
-        data[LAST_FAIL] = now().toString()
+        failedAt(elapsed(), boot())
         return Result.Wrong((FREE_TRIES - f).coerceAtLeast(0), waitLeft(), f)
+    }
+
+    private fun failedAt(t: Long, b: Long) {
+        data[FAIL_AT] = t.toString()
+        data[FAIL_BOOT] = b.toString()
+        data.remove(SERVED)
+        data.remove(OLD_LAST_FAIL)
     }
 
     companion object {
@@ -71,7 +88,13 @@ class Pin(private val data: MutableMap<String, String>, private val now: () -> L
         private const val HASH = "hash"
         private const val SALT = "salt"
         private const val FAILS = "fails"
-        private const val LAST_FAIL = "last_fail"
+        /** The last wrong try, in [elapsed] time, and the [boot] it was in. */
+        private const val FAIL_AT = "fail_elapsed"
+        private const val FAIL_BOOT = "fail_boot"
+        /** The wrong-try count whose pause was seen to end. */
+        private const val SERVED = "served"
+        /** The last wrong try on the wall clock, kept by 1.3.2 and before. */
+        private const val OLD_LAST_FAIL = "last_fail"
 
         fun valid(pin: String) = pin.length == LENGTH && pin.all { it in '0'..'9' }
 

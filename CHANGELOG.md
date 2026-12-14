@@ -67,6 +67,10 @@
 - A filter list can no longer stall Sofa with a rule written as a regular expression that never finishes, or with
   conditions (`!#if`) nested without end. A regular-expression rule now reads at most the first 2,048 characters
   of an address.
+- **The PIN's pause after wrong tries can no longer be skipped by moving the TV's clock forward.** It now counts
+  time since the TV started. After the TV restarts, a pause that was still running starts again from the
+  beginning. Back pressed right after a correct PIN no longer leaves Settings blank, and the PIN is checked
+  without holding up the screen.
 
 ## 1.3.2 (2026-12-07)
 
