@@ -1,6 +1,5 @@
 package app.sofabrowser.adblock
 
-import java.io.BufferedReader
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -67,7 +66,7 @@ class DomainBlocklist private constructor(private val hashes: LongArray) {
             return DomainBlocklist(out.copyOf(n))
         }
 
-        /** Reads the compiled form produced by [writeTo], and closes [input]. */
+        /** Reads the compiled form produced by [writeTo] (also Sofa 1.1's blocklist.bin), and closes [input]. */
         fun read(input: InputStream): DomainBlocklist = DataInputStream(input.buffered()).use(::readFrom)
 
         /** Reads the compiled form from the current position of [input], leaving the stream open after it. */
@@ -94,16 +93,10 @@ class DomainBlocklist private constructor(private val hashes: LongArray) {
         fun mergeAll(lists: List<DomainBlocklist>) = lists.fold(EMPTY, ::merge)
 
         /**
-         * Parses hosts-file lines ("0.0.0.0 ads.example.com"), plain domain lines, and Adblock Plus
-         * domain-anchor rules without options ("||ads.example.com^"). Every other rule is skipped, because a
+         * The domain that a hosts-file line ("0.0.0.0 ads.example.com"), a plain domain line or an Adblock Plus
+         * domain-anchor rule without options ("||ads.example.com^") blocks. Null for every other rule, because a
          * domain matcher can't honour paths, options or exceptions without over-blocking.
          */
-        fun parse(reader: BufferedReader): DomainBlocklist {
-            val hashes = Hashes()
-            reader.forEachLine { raw -> parseLine(raw)?.let { hashes += fnv1a(it) } }
-            return of(hashes)
-        }
-
         internal fun parseLine(raw: String): String? {
             // Element-hiding rules ("site##.ad", "site#@#.ad", "#?#", "#$#") would otherwise read as a site block.
             if (COSMETIC.containsMatchIn(raw)) return null
