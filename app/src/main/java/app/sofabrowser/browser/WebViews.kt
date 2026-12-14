@@ -130,10 +130,13 @@ object WebViews {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.getProfile(web).cookieManager
         else CookieManager.getInstance()
 
-    /** Injects [script] at document start in every frame when supported; returns false otherwise. */
+    /**
+     * Injects [script] at document start in every frame when supported, without its comments ([ScriptText.compact]);
+     * returns false otherwise.
+     */
     fun addDocumentStartScript(web: WebView, script: String): Boolean {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return false
-        WebViewCompat.addDocumentStartJavaScript(web, script, setOf("*"))
+        WebViewCompat.addDocumentStartJavaScript(web, ScriptText.compact(script), setOf("*"))
         return true
     }
 
