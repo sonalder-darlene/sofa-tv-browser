@@ -7,6 +7,9 @@
 - **Ad blocking can no longer freeze a page.** With Stronger ad blocking or a list of your own, some rules made Sofa
   search forever on addresses where a listed name runs on into a longer one (`ads.example.com.au` against
   `ads.example.com`): the page stopped loading, and a pop-up rule of that kind could freeze Sofa.
+- **A page can no longer leave on its own through an app link.** An `intent:` link opens its web page only when you
+  click it, and that page now passes the pop-up and redirect blocking like any link; before, an ad in a frame could
+  send the whole tab to it. A window a page opens loads only web pages, and "Allow once" offers only those.
 
 ## 1.3.2 (2026-12-07)
 
