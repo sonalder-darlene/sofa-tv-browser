@@ -793,6 +793,7 @@ class VideoBar(context: Context, private val actions: Actions) : LinearLayout(co
     fun show(focusScrub: Boolean = false) {
         val wasHidden = !showing
         visibility = VISIBLE
+        if (wasHidden) draw(state)
         if (wasHidden || findFocus() == null) {
             // FromTouch: leaves touch mode (a touch or mouse may have entered it), where plain requestFocus
             // fails. Posted again because Chromium's fullscreen view grabs focus as it is attached.
@@ -822,18 +823,41 @@ class VideoBar(context: Context, private val actions: Actions) : LinearLayout(co
             clearResume()
             if (showing) { removeCallbacks(hide); postDelayed(hide, 5000) }
         }
-        playPause.setImageResource(if (s.paused) R.drawable.ic_play_arrow else R.drawable.ic_pause)
-        A11y.state(playPause, context.getString(R.string.play_pause), context.getString(if (s.paused) R.string.a11y_paused else R.string.a11y_playing))
-        if (!scrub.scrubbing) {
-            position.text = time(s.position)
-            scrub.progress = if (s.duration > 0) (s.position / s.duration).toFloat() else 0f
+        // States come twice a second, paused or not: out of sight there's nothing to draw, and show() draws the last.
+        if (showing) draw(s)
+    }
+
+    /** Whether the play/pause button shows "paused" now; null before the first [draw]. */
+    private var drawnPaused: Boolean? = null
+
+    /** Puts [s] on the bar, changing only what differs: each change of an icon or a text lays the bar out again. */
+    private fun draw(s: VideoState) {
+        if (s.paused != drawnPaused) {
+            drawnPaused = s.paused
+            playPause.setImageResource(if (s.paused) R.drawable.ic_play_arrow else R.drawable.ic_pause)
+            A11y.state(playPause, context.getString(R.string.play_pause), context.getString(if (s.paused) R.string.a11y_paused else R.string.a11y_playing))
         }
-        durationText.text = if (s.duration > 0) time(s.duration) else context.getString(R.string.live)
+        if (!scrub.scrubbing) {
+            setText(position, time(s.position))
+            val progress = if (s.duration > 0) (s.position / s.duration).toFloat() else 0f
+            if (progress != scrub.progress) scrub.progress = progress
+        }
+        setText(durationText, if (s.duration > 0) time(s.duration) else context.getString(R.string.live))
         val i = RATES.indexOfFirst { abs(it - s.rate) < 0.01 }
-        if (i >= 0) { rateIndex = i; speed.text = rateLabel(RATES[i]); describeSpeed() }
+        if (i >= 0) {
+            rateIndex = i
+            if (setText(speed, rateLabel(RATES[i]))) describeSpeed()
+        }
         // Hidden without text tracks; kept if it has focus, so focus never falls out of the bar.
         if (s.subtitleTracks > 0 || subtitles.hasFocus()) subtitles.visibility = VISIBLE else subtitles.visibility = GONE
         subtitles.alpha = if (s.subtitlesOn) 1f else 0.6f
+    }
+
+    /** Sets [text] on [view] when it differs; true when it did. */
+    private fun setText(view: TextView, text: CharSequence): Boolean {
+        if (view.text.toString() == text.toString()) return false
+        view.text = text
+        return true
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
