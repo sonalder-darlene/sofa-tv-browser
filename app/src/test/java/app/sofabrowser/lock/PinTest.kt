@@ -9,8 +9,9 @@ import org.junit.Test
 class PinTest {
 
     private var clock = 1_000_000_000L
+    private var boot = 7L
     private val data = HashMap<String, String>()
-    private val pin = Pin(data) { clock }
+    private val pin = Pin(data, { boot }) { clock }
 
     @Test
     fun nothingIsLockedUntilAPinIsSet() {
@@ -79,15 +80,61 @@ class PinTest {
     }
 
     @Test
-    fun thePauseSurvivesARestartAndAClockTurnedBack() {
+    fun thePauseSurvivesARestartOfSofa() {
         pin.set("2580")
         repeat(Pin.FREE_TRIES) { pin.check("0000") }
-        // A new Pin on the same stored data, as after a restart.
-        val again = Pin(data) { clock }
-        assertEquals(30_000L, again.waitLeft())
-        clock -= 3_600_000
+        // A new Pin on the same stored data, as after a restart of the app.
+        val again = Pin(data, { boot }) { clock }
         assertEquals(30_000L, again.waitLeft())
         clock += 29_000
         assertEquals(1_000L, again.waitLeft())
+    }
+
+    @Test
+    fun movingTheTvClockChangesNothing() {
+        // The pause counts time since the TV started, which the clock in the TV's settings doesn't move.
+        pin.set("2580")
+        repeat(Pin.FREE_TRIES) { pin.check("0000") }
+        clock += 10_000
+        assertEquals(20_000L, pin.waitLeft())
+        assertTrue(pin.check("2580") is Pin.Result.Wait)
+    }
+
+    @Test
+    fun aRebootStartsAPauseAgainInFull() {
+        pin.set("2580")
+        repeat(Pin.FREE_TRIES + 1) { if (it == Pin.FREE_TRIES) clock += 30_000; pin.check("0000") }
+        clock += 50_000
+        assertEquals(10_000L, pin.waitLeft())
+        boot++
+        clock = 20_000
+        assertEquals(60_000L, pin.waitLeft())
+        clock += 60_000
+        assertEquals(0L, pin.waitLeft())
+        assertEquals(Pin.Result.Right, pin.check("2580"))
+    }
+
+    @Test
+    fun aPauseSeenToEndStaysOverAfterAReboot() {
+        pin.set("2580")
+        repeat(Pin.FREE_TRIES) { pin.check("0000") }
+        clock += 30_000
+        assertEquals(0L, pin.waitLeft())
+        boot++
+        clock = 5_000
+        assertEquals(0L, pin.waitLeft())
+        // A wrong try after it starts the next, longer pause.
+        assertEquals(60_000L, (pin.check("0000") as Pin.Result.Wrong).wait)
+    }
+
+    @Test
+    fun aPauseKeptByAnOlderVersionStartsAgainInFull() {
+        pin.set("2580")
+        data["fails"] = Pin.FREE_TRIES.toString()
+        data["last_fail"] = "1765000000000"
+        assertEquals(30_000L, pin.waitLeft())
+        assertFalse("last_fail" in data)
+        clock += 30_000
+        assertEquals(Pin.Result.Right, pin.check("2580"))
     }
 }

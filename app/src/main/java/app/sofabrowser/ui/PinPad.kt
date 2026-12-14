@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -22,8 +23,15 @@ import app.sofabrowser.PrefsMap
 import app.sofabrowser.R
 import app.sofabrowser.lock.Pin
 
-/** The parental PIN of this install; see [Pin]. */
-fun pinOf(context: Context) = Pin(PrefsMap(context.getSharedPreferences("pin", Context.MODE_PRIVATE)))
+/** The parental PIN of this install; see [Pin]. Its pause counts time since the TV started, per start of the TV. */
+fun pinOf(context: Context): Pin {
+    val resolver = context.applicationContext.contentResolver
+    return Pin(
+        PrefsMap(context.getSharedPreferences("pin", Context.MODE_PRIVATE)),
+        boot = { Settings.Global.getInt(resolver, Settings.Global.BOOT_COUNT, -1).toLong() },
+        elapsed = SystemClock::elapsedRealtime,
+    )
+}
 
 /**
  * Whether the PIN has been entered for the screen in use. Settings and History stay open after it until the browser
@@ -62,6 +70,8 @@ class PinPad private constructor(
     private var first: String? = null
     private var resting = false
     private var finished = false
+    /** The PIN is being hashed (see [work]): keys wait. */
+    private var working = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -102,7 +112,8 @@ class PinPad private constructor(
         root.alpha = 0f
         root.animate().alpha(1f).setDuration(180).start()
         setOnCancelListener { if (!finished) done(false) }
-        setOnDismissListener { handler.removeCallbacksAndMessages(null) }
+        // Once the PIN was right, Back during the short confirmation must not drop the pending done(true).
+        setOnDismissListener { if (!finished) handler.removeCallbacksAndMessages(null) }
 
         stage()
         hintView.text = context.getString(R.string.pin_hint)
@@ -142,29 +153,49 @@ class PinPad private constructor(
     }
 
     private fun submit() {
+        if (working) return
         val code = cells.joinToString("") { it.value.toString() }
         if (choosing) {
             when (first) {
                 null -> { first = code; stage(); status(""); clear() }
-                code -> { pin.set(code); success() }
+                code -> work({ pin.set(code) }) { success() }
                 else -> { first = null; stage(); shake(); status(context.getString(R.string.pin_mismatch), error = true); clear() }
             }
             return
         }
-        when (val r = pin.check(code)) {
-            Pin.Result.Right -> success()
-            is Pin.Result.Wrong -> {
-                shake()
-                clear()
-                if (r.fails >= 3) hintView.text = context.getString(R.string.pin_forgot)
-                when {
-                    r.wait > 0 -> rest(r.wait)
-                    r.triesLeft <= 2 -> status(context.resources.getQuantityString(R.plurals.pin_wrong_tries, r.triesLeft, r.triesLeft), error = true)
-                    else -> status(context.getString(R.string.pin_wrong), error = true)
+        work({ pin.check(code) }) { r ->
+            when (r) {
+                Pin.Result.Right -> success()
+                is Pin.Result.Wrong -> {
+                    shake()
+                    clear()
+                    if (r.fails >= 3) hintView.text = context.getString(R.string.pin_forgot)
+                    when {
+                        r.wait > 0 -> rest(r.wait)
+                        r.triesLeft <= 2 -> status(context.resources.getQuantityString(R.plurals.pin_wrong_tries, r.triesLeft, r.triesLeft), error = true)
+                        else -> status(context.getString(R.string.pin_wrong), error = true)
+                    }
                 }
+                is Pin.Result.Wait -> rest(r.wait)
             }
-            is Pin.Result.Wait -> rest(r.wait)
         }
+    }
+
+    /**
+     * Runs [job] (hashing the PIN, a tenth of a second or more on a TV) on a thread of its own, then [then] with its
+     * result here. Keys and Back wait meanwhile, so a PIN being saved is never reported as cancelled.
+     */
+    private fun <T> work(job: () -> T, then: (T) -> Unit) {
+        working = true
+        setCancelable(false)
+        Thread({
+            val result = runCatching(job)
+            handler.post {
+                working = false
+                setCancelable(true)
+                if (isShowing) then(result.getOrThrow())
+            }
+        }, "pin").start()
     }
 
     private fun success() {
@@ -272,7 +303,7 @@ class PinPad private constructor(
 
         private fun key(code: Int, e: KeyEvent): Boolean {
             if (code == KeyEvent.KEYCODE_BACK) return false
-            if (resting || finished) return true
+            if (resting || finished || working) return true
             val down = e.action == KeyEvent.ACTION_DOWN
             val typed = when (code) {
                 in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> code - KeyEvent.KEYCODE_0
