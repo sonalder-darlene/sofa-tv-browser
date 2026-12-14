@@ -34,12 +34,15 @@ data class FilterList(
     /** One of the categories on the Site filters page, whose name and address Sofa sets. */
     val category: Boolean get() = id in CATEGORIES
 
+    /** The Site filters row this list belongs to: the id of its first list, or its own id. */
+    val row: String get() = rowOf(id)
+
     /**
      * How long a download stays fresh for automatic updates: what the list asks for, between one and seven days, and
      * at least three days for a very large list, which costs a TV a few megabytes to download and compile each time.
      */
     val refreshHours: Int get() =
-        (expiresHours.takeIf { it > 0 } ?: DEFAULT_REFRESH_HOURS).coerceIn(if (rules > LARGE_RULES) 3 * 24 else 24, 7 * 24)
+        (expiresHours.takeIf { it > 0 } ?: if (row == UNSAFE) DAILY_REFRESH_HOURS else DEFAULT_REFRESH_HOURS).coerceIn(if (rules > LARGE_RULES) 3 * 24 else 24, 7 * 24)
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -66,6 +69,8 @@ data class FilterList(
         const val EASYPRIVACY_URL = "https://easylist.to/easylist/easyprivacy.txt"
         val STRONGER = setOf(EASYLIST, EASYPRIVACY)
         private const val DEFAULT_REFRESH_HOURS = 4 * 24
+        /** Unsafe and phishing sites live for hours or days: its lists that don't say how often are refreshed daily. */
+        private const val DAILY_REFRESH_HOURS = 24
         private const val LARGE_RULES = 200_000
 
         // Site filters, all off until switched on. HaGeZi's lists are "wildcard" domains: each covers its subdomains too.
@@ -73,7 +78,20 @@ data class FilterList(
         const val GAMBLING = "site-gambling"
         const val UNSAFE = "site-unsafe"
         const val DRUGS = "site-drugs"
-        val CATEGORIES = setOf(ADULT, GAMBLING, UNSAFE, DRUGS)
+        // "Unsafe and phishing sites" is one row, one switch, for four lists: FMHY's (fake download sites), and
+        // malware, worldwide phishing and phishing aimed at people in Poland.
+        const val UNSAFE_MALWARE = "site-unsafe-malware"
+        const val UNSAFE_PHISHING = "site-unsafe-phishing"
+        const val UNSAFE_PL = "site-unsafe-pl"
+        /** The rows that switch more than one list, by the id of their first list (the one older versions had). */
+        val ROWS = mapOf(UNSAFE to listOf(UNSAFE, UNSAFE_MALWARE, UNSAFE_PHISHING, UNSAFE_PL))
+        val CATEGORIES = setOf(ADULT, GAMBLING, DRUGS) + ROWS.getValue(UNSAFE)
+
+        /** The row a list belongs to, by the id of the row's first list; a list on a row of its own is its own row. */
+        fun rowOf(id: String): String = ROWS.entries.firstOrNull { id in it.value }?.key ?: id
+
+        /** The ids of the lists a row switches together. */
+        fun membersOf(row: String): List<String> = ROWS[rowOf(row)] ?: listOf(row)
         const val ADULT_URL = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt"
         const val GAMBLING_MINI_URL = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling.mini-onlydomains.txt"
         const val GAMBLING_MEDIUM_URL = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling.medium-onlydomains.txt"
@@ -83,6 +101,11 @@ data class FilterList(
         /** FMHY's Basic list: only sites it found malicious (its Plus list adds software it doesn't recommend). */
         const val UNSAFE_URL = "https://raw.githubusercontent.com/fmhy/FMHYFilterlist/main/filterlist-basic-domains.txt"
         const val DRUGS_URL = "https://blocklistproject.github.io/Lists/alt-version/drugs-nl.txt"
+        /** malware-filter's lists, from URLhaus (malware) and from OpenPhish and PhishTank (phishing). */
+        const val UNSAFE_MALWARE_URL = "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts.txt"
+        const val UNSAFE_PHISHING_URL = "https://malware-filter.gitlab.io/malware-filter/phishing-filter-hosts.txt"
+        /** CERT Polska's warning list: phishing aimed at people in Poland. */
+        const val UNSAFE_PL_URL = "https://hole.cert.pl/domains/v2/domains.txt"
 
         /**
          * The lists every install has: two bundled in the APK and on, EasyList and EasyPrivacy, which are only
@@ -96,14 +119,18 @@ data class FilterList(
             FilterList(ADULT, "HaGeZi NSFW", ADULT_URL, enabled = false, site = true),
             FilterList(GAMBLING, "HaGeZi Gambling", GAMBLING_MEDIUM_URL, enabled = false, site = true),
             FilterList(UNSAFE, "FMHY", UNSAFE_URL, enabled = false, site = true),
+            FilterList(UNSAFE_MALWARE, "malware-filter URLhaus", UNSAFE_MALWARE_URL, enabled = false, site = true),
+            FilterList(UNSAFE_PHISHING, "malware-filter phishing", UNSAFE_PHISHING_URL, enabled = false, site = true),
+            FilterList(UNSAFE_PL, "CERT Polska", UNSAFE_PL_URL, enabled = false, site = true),
             FilterList(DRUGS, "Blocklist Project", DRUGS_URL, enabled = false, site = true),
         )
 
         /**
          * [stored] lists with the ones every install has added where missing; a list the user added by the address of
          * an ad list every install has becomes that one, so its switch and "Stronger ad blocking" agree. Never for a
-         * Site filters category: that would turn an ad list into one that blocks whole sites. Ids that change are
-         * returned as old to new, for the files kept by id.
+         * Site filters category: that would turn an ad list into one that blocks whole sites. A list added to a row
+         * that switches several lists starts on when the row is on. Ids that change are returned as old to new, for
+         * the files kept by id.
          */
         fun complete(stored: List<FilterList>): Pair<List<FilterList>, Map<String, String>> {
             val renamed = HashMap<String, String>()
@@ -114,7 +141,7 @@ data class FilterList(
                 lists = if (same != null) {
                     renamed[same.id] = d.id
                     lists.map { if (it === same) it.copy(id = d.id, name = d.name) else it }
-                } else lists + d
+                } else lists + d.copy(enabled = lists.firstOrNull { it.id == d.row && d.row != d.id }?.enabled ?: d.enabled)
             }
             return lists to renamed
         }

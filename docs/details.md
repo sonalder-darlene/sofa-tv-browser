@@ -42,7 +42,7 @@ Everything Sofa does, what it sends where, and how its blocking and video work. 
 - **Ad blocking with filter lists** in the formats of uBlock Origin, Adblock Plus and hosts files, including
   hiding the empty boxes ads leave behind. One switch adds EasyList and EasyPrivacy.
 - **Pop-ups blocked**, even from ad networks no list knows yet, with "Allow once" in the menu when you need one.
-- **Site filters** (off until you choose): block whole sites by category, such as adult, gambling or unsafe sites,
+- **Site filters** (off until you choose): block whole sites by category, such as adult, gambling, unsafe and phishing sites,
   or with a list of your own.
 - **Parental PIN** (off until you set one): a PIN before Settings open or a blocker is turned off.
 - **Custom DNS** (off until you choose): look sites up with a main and a fallback service, picked from a list ranked
@@ -154,8 +154,13 @@ when ad blocking is off. Each category is off until you turn it on, and its list
 - **Adult sites:** HaGeZi's NSFW list (about 92,000 domains).
 - **Gambling**, in three sizes, one at a time: popular sites (about 110,000 domains), more sites (about 180,000, the
   recommended one) or all known sites (about 630,000; about 5 MB of memory, and slow to update on cheap TVs).
-- **Unsafe sites:** FMHY's Basic list of fake download sites and malware.
-- **Drugs:** the Block List Project's list. It is updated rarely and also blocks some sites about medicines.
+- **Unsafe and phishing sites:** one switch for four lists: FMHY's Basic list of fake download sites and malware,
+  malware-filter's malware list (URLhaus data) and phishing list (OpenPhish and PhishTank data), and CERT Polska's
+  warning list, which collects phishing aimed at people in Poland (about 130,000 domains, about 1 MB of memory). With
+  automatic updates on, the last three are refreshed daily. Turning the row on contacts GitLab Pages (malware-filter)
+  and `hole.cert.pl` as well as GitHub.
+- **Drugs:** the Block List Project's list. Its authors stopped updating it in 2026, so it misses newer sites, and
+  it also blocks some sites about medicines.
 - **Your lists:** any list of domains or hosts file, by its address.
 
 A blocked site shows which list blocked it, with **Go back** (to the last page that isn't blocked) and **Allow this

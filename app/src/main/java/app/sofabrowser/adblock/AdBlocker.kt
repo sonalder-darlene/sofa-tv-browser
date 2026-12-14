@@ -202,32 +202,50 @@ class AdBlocker private constructor(private val context: Context) {
      * Switches the Site filters list [id] on or off; [url] gives it another address first (the sizes of the gambling
      * list). A list switched on is downloaded when it has no copy yet, or an old one. When the first download fails
      * the list stays off; when a new address fails, the list keeps its old one. [done] gets the failure, if any.
+     *
+     * A row that holds several lists ([FilterList.ROWS]) switches them together. Switched on, it stays on as long as
+     * one of them downloads; one that fails stays on with its error, and the next update tries it again.
      */
     fun setSite(id: String, on: Boolean, url: String? = null, done: (Throwable?) -> Unit = {}) = worker.execute {
+        val members = FilterList.membersOf(id)
         val failure = runCatching {
-            val before = lists.first { it.id == id && it.site }
-            var failed: Throwable? = null
-            when {
-                !on -> edit(id) { it.copy(enabled = false) }
-                url != null && url != before.url -> {
-                    edit(id) { it.copy(url = url, enabled = true) }
-                    failed = refresh(lists.first { it.id == id }).exceptionOrNull()
-                    // Its files are untouched until a download succeeds, so the old address still matches them.
-                    if (failed != null) edit(id) { it.copy(url = before.url, enabled = before.enabled, error = before.error) }
-                }
-                else -> {
-                    edit(id) { it.copy(enabled = true) }
-                    val list = lists.first { it.id == id }
-                    if (!rawFile(list).isFile && !compiledFile(list).isFile) {
-                        failed = refresh(list).exceptionOrNull()
-                        if (failed != null) edit(id) { it.copy(enabled = false) }
-                    } else if (FilterList.isDue(list, 0, System.currentTimeMillis())) refresh(list)
-                }
-            }
-            publish()
-            failed
+            if (members.size == 1) switchSite(id, on, url)
+            else {
+                val here = members.filter { m -> lists.any { it.id == m && it.site } }
+                val failures = here.mapNotNull { switchSite(it, on, null, keepOn = true) }
+                // Not one list downloaded: the row stays off, as a single list does.
+                if (on && lists.none { it.id in here && hasCopy(it) }) here.forEach { m -> edit(m) { it.copy(enabled = false) } }
+                failures.firstOrNull()
+            }.also { publish() }
         }.getOrElse { it }
         main.post { done(failure) }
+    }
+
+    /** Whether [list] has a download or a compiled copy. */
+    private fun hasCopy(list: FilterList) = rawFile(list).isFile || compiledFile(list).isFile
+
+    /** [setSite] for one list, without publishing; with [keepOn], a failed first download leaves it on. */
+    private fun switchSite(id: String, on: Boolean, url: String?, keepOn: Boolean = false): Throwable? {
+        val before = lists.first { it.id == id && it.site }
+        var failed: Throwable? = null
+        when {
+            !on -> edit(id) { it.copy(enabled = false) }
+            url != null && url != before.url -> {
+                edit(id) { it.copy(url = url, enabled = true) }
+                failed = refresh(lists.first { it.id == id }).exceptionOrNull()
+                // Its files are untouched until a download succeeds, so the old address still matches them.
+                if (failed != null) edit(id) { it.copy(url = before.url, enabled = before.enabled, error = before.error) }
+            }
+            else -> {
+                edit(id) { it.copy(enabled = true) }
+                val list = lists.first { it.id == id }
+                if (!hasCopy(list)) {
+                    failed = refresh(list).exceptionOrNull()
+                    if (failed != null && !keepOn) edit(id) { it.copy(enabled = false) }
+                } else if (FilterList.isDue(list, 0, System.currentTimeMillis())) refresh(list)
+            }
+        }
+        return failed
     }
 
     /**
@@ -316,6 +334,9 @@ class AdBlocker private constructor(private val context: Context) {
                 File(dir, "$from.bin").renameTo(File(dir, "$to.bin"))
             }
             if (stored.isNotEmpty()) {
+                // A list a row gained in this version, on because the row is: the next automatic update fetches it
+                // without waiting for its usual check.
+                if (complete.any { l -> l.enabled && stored.none { it.id == l.id } }) store.edit().remove(KEY_LAST_CHECK).apply()
                 if (complete != stored) { lists = complete; save() }
                 return complete
             }

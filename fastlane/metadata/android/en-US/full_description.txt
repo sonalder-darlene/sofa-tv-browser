@@ -29,7 +29,7 @@ Search and downloads
 Blocking and safety
 • Ads and trackers are blocked on the TV with filter lists in uBlock Origin, Adblock Plus or hosts format, which also hide the empty boxes ads leave. One switch adds EasyList and EasyPrivacy.
 • Pop-ups are blocked even from ad networks no list knows yet. "Allow once" opens one you wanted.
-• Site filters (off until you choose) block whole sites by category, such as adult, gambling, unsafe sites or drugs, or with a list of your own.
+• Site filters (off until you choose) block whole sites by category (adult, gambling, unsafe and phishing sites, drugs) or with your own list.
 • A parental PIN (off until you set one) guards Settings and the blockers.
 • Custom DNS (off until you choose): services ranked from most to least private, or your own over HTTPS, TLS or plain DNS.
 

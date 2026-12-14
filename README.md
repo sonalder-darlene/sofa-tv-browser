@@ -70,9 +70,9 @@ menu and it opens.
 
 Three more things are off until you turn them on:
 
-- **Site filters** block whole sites by category: adult, gambling, unsafe downloads and drugs, or a list of your own.
-  A link or a redirect can't get around them. The lists are made by other people and miss some sites, so think of
-  them as a filter, not a guarantee.
+- **Site filters** block whole sites by category: adult, gambling, unsafe and phishing sites, and drugs, or a list
+  of your own. A link or a redirect can't get around them. The lists are made by other people and miss some sites,
+  so think of them as a filter, not a guarantee.
 - **Parental PIN** asks for a PIN before anyone opens Settings or turns a blocker off. It protects Sofa, not the
   TV: it can't stop someone from using another app. Forget it and the only way back is clearing Sofa's data in
   the TV's settings, which erases your bookmarks and settings too.
@@ -237,4 +237,5 @@ improved in [Fulguris](https://github.com/Slion/Fulguris) (Apache-2.0 parts only
 follows the design of [Brave](https://github.com/brave/adblock-rust) and [uBlock Origin](https://github.com/gorhill/uBlock),
 without their code. The lists are the work of [StevenBlack/hosts](https://github.com/StevenBlack/hosts),
 [HaGeZi](https://github.com/hagezi/dns-blocklists), [the EasyList authors](https://easylist.to/),
-[FMHY](https://github.com/fmhy/FMHYFilterlist) and [the Block List Project](https://github.com/blocklistproject/Lists).
+[FMHY](https://github.com/fmhy/FMHYFilterlist), [malware-filter](https://gitlab.com/malware-filter),
+[CERT Polska](https://cert.pl/) and [the Block List Project](https://github.com/blocklistproject/Lists).

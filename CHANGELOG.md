@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+**Site filters**
+
+- **"Unsafe sites" is now "Unsafe and phishing sites"** and blocks phishing too: fake bank, delivery and sign-in
+  pages. Next to FMHY's list of fake download sites, the switch turns on three more lists: malware-filter's
+  malware list (from URLhaus) and phishing list (from OpenPhish and PhishTank), and CERT Polska's warning list.
+  If Unsafe sites was on, the new lists are on too: they download at the next automatic list update, or when you
+  turn the row off and on. Off until you choose, like every Site filters category.
+- With automatic updates on, the phishing and malware lists are refreshed daily, since those sites come and go
+  within days.
+- **Drugs** now says plainly that its list is no longer maintained: its authors stopped updating it in 2026.
+
 ## 1.3.2 (2026-12-07)
 
 **Scrolling**
