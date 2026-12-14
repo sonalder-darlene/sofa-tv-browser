@@ -63,7 +63,7 @@ class DownloadsActivity : Activity() {
     override fun onStart() {
         super.onStart()
         DownloadEngine.addListener(listener)
-        refresh()
+        refresh(again = true)
     }
 
     override fun onStop() {
@@ -71,8 +71,11 @@ class DownloadsActivity : Activity() {
         super.onStop()
     }
 
-    /** Updates rows in place; rebuilds only when entries come or go, keeping focus on the same download. */
-    private fun refresh() {
+    /**
+     * Updates rows in place; rebuilds only when entries come or go, keeping focus on the same download. Only rows whose
+     * download changed are drawn again, unless [again].
+     */
+    private fun refresh(again: Boolean = false) {
         val items = DownloadEngine.all
         if (items.map { it.id } != rows.keys.toList()) {
             val focusedId = rows.entries.firstOrNull { it.value.hasFocus() }?.key
@@ -83,7 +86,7 @@ class DownloadsActivity : Activity() {
             val target = rows[focusedId] ?: if (focusedIndex >= 0) rows.values.elementAtOrNull(focusedIndex.coerceAtMost(rows.size - 1)) else null
             target?.body?.requestFocus()
         }
-        items.forEach { rows[it.id]?.bind(it) }
+        items.forEach { rows[it.id]?.bind(it, again) }
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
 
@@ -110,6 +113,8 @@ class DownloadsActivity : Activity() {
         private val actionA = action()
         private val actionB = action()
         private var id = initial.id
+        /** What the row shows now ([bind]): a download that changed nothing since isn't drawn again. */
+        private var shown: List<Any?>? = null
 
         init {
             val p = Ui.p
@@ -157,7 +162,11 @@ class DownloadsActivity : Activity() {
             }
         }
 
-        fun bind(d: Download) {
+        /** Shows [d]; with [again], also when nothing changed (the screen came back: a file may have gone meanwhile). */
+        fun bind(d: Download, again: Boolean = false) {
+            val now = listOf(d.id, d.status, d.name, d.mime, d.done, d.total, d.speed, d.error, d.url)
+            if (!again && now == shown) return
+            shown = now
             id = d.id
             val p = Ui.p
             name.text = d.name
