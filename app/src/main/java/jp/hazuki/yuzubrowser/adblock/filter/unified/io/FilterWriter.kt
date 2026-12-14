@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: DataOutputStream with length-prefixed UTF-8 strings, no 255-domain cap, no modify filters, filters written with the tags they were indexed under.
+// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: DataOutputStream with length-prefixed UTF-8 strings, no 255-domain cap, no modify filters, filters written with the tags they were indexed under (the untagged write removed).
 
 package jp.hazuki.yuzubrowser.adblock.filter.unified.io
 
@@ -21,10 +21,6 @@ import jp.hazuki.yuzubrowser.adblock.filter.unified.*
 import java.io.DataOutputStream
 
 class FilterWriter(private val os: DataOutputStream) {
-
-    fun write(filters: List<UnifiedFilter>) {
-        writeWithTag(filters.map { Pair(Tag.createBest(it), it) })
-    }
 
     fun writeWithTag(filters: List<Pair<String, UnifiedFilter>>) {
         writeHeader()
