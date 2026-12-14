@@ -13,18 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: Sofa's own list names; element filters are kept apart by Sofa's cosmetic parser.
+// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: Sofa's own list names; element filters are kept apart by Sofa's cosmetic parser; the unused UnifiedFilterSet removed.
 
 package jp.hazuki.yuzubrowser.adblock.filter.unified
 
 import jp.hazuki.yuzubrowser.adblock.filter.abp.ABP_PREFIX_BADFILTER
 import jp.hazuki.yuzubrowser.adblock.filter.abp.ABP_LISTS
 import java.security.InvalidParameterException
-
-class UnifiedFilterSet(
-    val filterInfo: UnifiedFilterInfo,
-    val filters: FilterMap
-)
 
 // this is simply a Map<String, List<UnifiedFilter>> where i don't need to care about null
 // does NOT contains element hide filters

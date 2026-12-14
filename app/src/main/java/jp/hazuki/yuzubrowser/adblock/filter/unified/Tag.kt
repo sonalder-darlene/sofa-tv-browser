@@ -31,7 +31,6 @@ object Tag {
             // ContainsFilter requires removal of tags directly at start and end
             //   ContainsFilter with pattern 'example' matches 'http://test.com/badexamples'
             //   but will never get checked because tags don't match
-            // same for ContainsHostFilter, though this is actually never used
             filter is ContainsFilter -> {
                 val pattern = filter.pattern.lowercase()
                 val tags = pattern.getTagCandidates()

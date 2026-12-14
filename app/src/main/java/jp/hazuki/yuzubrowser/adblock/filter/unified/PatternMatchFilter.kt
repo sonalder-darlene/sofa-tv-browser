@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: RequestUrl instead of android.net.Uri, no modify filters.
+// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: RequestUrl instead of android.net.Uri, no modify filters, no commented-out isRegex.
 // Also: no out-of-bounds read on an address that is only "scheme://"; a "||host^" rule moves on to the next label
 // when "^" meets a non-separator (it used to retry the same place forever); check() gives up after a bounded number
 // of rounds.
@@ -31,9 +31,6 @@ class PatternMatchFilter(
 ) : UnifiedFilter(filter, contentType, ignoreCase, domains, thirdParty) {
     override val filterType: Int
         get() = FILTER_TYPE_PATTERN
-
-    // remove, not necessary after adjustment of Tag to us use tags containing '*'
-    //override val isRegex = filter.contains('*')
 
     private val isStartWith = filter.startsWith("||")
 

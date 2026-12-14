@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: network rules only, one line at a time (Sofa reads files, hosts lines and element hiding itself); rules that would need header, parameter or redirect changes are skipped instead of decoded (they used to block or allow too much without them); $sitekey rules are skipped (one of them allowed every page); page-wide $document, $elemhide and $generichide exceptions get their own lists; $from is $domain; $popup and $document rules go to lists of their own, for windows and page navigations; no android dependencies.
+// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: network rules only, one line at a time (Sofa reads files, hosts lines and element hiding itself); rules that would need header, parameter or redirect changes are skipped instead of decoded (they used to block or allow too much without them); $sitekey rules are skipped (one of them allowed every page); page-wide $document, $elemhide and $generichide exceptions get their own lists; $from is $domain; $popup and $document rules go to lists of their own, for windows and page navigations; no android dependencies; only the title and expiry comments are read.
 
 package jp.hazuki.yuzubrowser.adblock.filter.abp
 
@@ -302,10 +302,7 @@ class AbpFilterDecoder {
 
         when (title) {
             "title" -> info.title = content
-            "homepage" -> info.homePage = content
-            "last updated", "last modified" -> info.lastUpdate = content
             "expires" -> info.expires = content.decodeExpires()
-            "version" -> info.version = content
         }
     }
 

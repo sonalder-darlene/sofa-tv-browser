@@ -13,14 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: settable fields, no redirect.
+// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: settable fields, no redirect; only the title and expiry Sofa reads.
 
 package jp.hazuki.yuzubrowser.adblock.filter.unified
 
 class UnifiedFilterInfo(
     var title: String? = null,
-    var homePage: String? = null,
-    var lastUpdate: String? = null,
     var expires: Int? = null,
-    var version: String? = null,
 )
