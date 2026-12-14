@@ -1,12 +1,18 @@
 # Sofa TV Browser
 
-[![Sofa TV Browser | AlternativeTo](https://alternativeto.net/static/badges/badge-compact-color.svg)](https://alternativeto.net/software/sofa-tv-browser/about/?utm_source=badge&utm_medium=referral)
+<p>
+<a href="https://github.com/sonalder-darlene/sofa-tv-browser/releases/latest"><img src="docs/badges/github.png" height="60" alt="Get it on GitHub"></a>
+<a href="https://aftv.news/6223677"><img src="docs/badges/downloader.png" height="60" alt="Downloader code 6223677"></a>
+<a href="https://gitzero-io.github.io/FreeSail/store/#/app/05332"><img src="docs/badges/freesail.png" height="60" alt="FreeSail code 05332"></a>
+</p>
 
 A small, private web browser for Android TV and Google TV, made for the remote. On the TV it's simply called Sofa.
 
 ![Sofa's start page: search, buttons, quick-access tiles and most visited sites](fastlane/metadata/android/en-US/images/tvScreenshots/1.png)
 
 Sofa is free and about 2 MB. It has no ads and no tracking, and it blocks other people's ads too.
+
+[![Sofa TV Browser | AlternativeTo](https://alternativeto.net/static/badges/badge-compact-color.svg)](https://alternativeto.net/software/sofa-tv-browser/about/?utm_source=badge&utm_medium=referral)
 
 ## What it does
 
@@ -29,7 +35,8 @@ The full list, with every setting, is in [Sofa in detail](docs/details.md).
 ## Install
 
 Download `sofa-<version>.apk` from the [latest release](https://github.com/sonalder-darlene/sofa-tv-browser/releases/latest)
-and install it on the TV, with a file manager app for example. Sofa needs Android 7.0 or newer.
+and install it on the TV, with a file manager app for example. Or, on the TV, type code **6223677** in the
+Downloader app, or **05332** in FreeSail. Sofa needs Android 7.0 or newer.
 
 If Play Protect says "App blocked to protect your device" or "Harmful app blocked", choose **More details → Install
 anyway**. Play Protect can say this about apps from outside Google Play from a developer it doesn't know, harmless
@@ -219,7 +226,7 @@ app/src/main/java/jp/hazuki/…        the Yuzu Browser filter-rule engine (Apac
 app/src/standard/                    the updater
 app/src/play/                        an empty stand-in for the updater
 fastlane/metadata/android/           store listing: descriptions, changelogs, graphics, screenshots
-art/                                 SVG sources of the banner and store graphics
+art/                                 SVG sources of the banner, the store graphics and the README badges
 tools/                               update-blocklist.sh, and render-art.sh (needs rsvg-convert, oxipng, Inter)
 ```
 

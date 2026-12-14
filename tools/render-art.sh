@@ -8,3 +8,5 @@ render banner.svg 640 360 app/src/main/res/drawable-xhdpi/banner.png
 render banner.svg 1280 720 "$img/tvBanner.png"
 render icon.svg 512 512 "$img/icon.png"
 render feature-graphic.svg 1024 500 "$img/featureGraphic.png"
+# The README's download badges, at 3× so they stay sharp on any screen.
+for b in github downloader freesail; do render "badges/$b.svg" 600 180 "docs/badges/$b.png"; done
