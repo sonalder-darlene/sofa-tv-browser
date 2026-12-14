@@ -12,7 +12,8 @@ class FilterListTest {
     fun aNewInstallHasTheTwoBundledListsOnAndEverythingElseOff() {
         val lists = FilterList.migrate(null, downloaded = false)
         assertEquals(listOf(FilterList.STEVENBLACK, FilterList.POPUPS, FilterList.EASYLIST, FilterList.EASYPRIVACY,
-            FilterList.ADULT, FilterList.GAMBLING, FilterList.UNSAFE, FilterList.DRUGS), lists.map { it.id })
+            FilterList.ADULT, FilterList.GAMBLING, FilterList.UNSAFE, FilterList.UNSAFE_MALWARE, FilterList.UNSAFE_PHISHING,
+            FilterList.UNSAFE_PL, FilterList.DRUGS), lists.map { it.id })
         assertTrue(lists.filter { it.site }.none { it.enabled || it.bundled })
         assertEquals(FilterList.CATEGORIES, lists.filter { it.site }.map { it.id }.toSet())
         assertTrue(lists.filter { it.bundled }.all { it.enabled })
@@ -160,5 +161,70 @@ class FilterListTest {
         assertEquals("me.github.io", Sites.of("me.github.io"))
         assertEquals("192.168.1.2", Sites.of("192.168.1.2"))
         assertEquals("www.example", Sites.withoutSuffix("www.example.com.au"))
+    }
+
+    @Test
+    fun unsafeAndPhishingSitesIsOneRowOfFourLists() {
+        val unsafe = listOf(FilterList.UNSAFE, FilterList.UNSAFE_MALWARE, FilterList.UNSAFE_PHISHING, FilterList.UNSAFE_PL)
+        val defaults = FilterList.defaults()
+        assertEquals(unsafe, defaults.filter { it.row == FilterList.UNSAFE }.map { it.id })
+        assertTrue(defaults.filter { it.row == FilterList.UNSAFE }
+            .all { it.category && it.site && !it.enabled && it.url!!.startsWith("https://") })
+        unsafe.forEach { assertEquals(unsafe, FilterList.membersOf(it)) }
+        // The other categories and the lists the user adds are rows of their own.
+        assertEquals(listOf(FilterList.ADULT), FilterList.membersOf(FilterList.ADULT))
+        assertEquals(FilterList.DRUGS, FilterList.rowOf(FilterList.DRUGS))
+        assertEquals("u1", FilterList("u1", "mine", "https://lists.example/sites.txt", site = true).row)
+    }
+
+    @Test
+    fun anUpgradeWithUnsafeSitesOnTurnsOnTheNewListsOfItsRow() {
+        // The lists before the row had more than one.
+        val before = FilterList.defaults().filter { it.row != FilterList.UNSAFE || it.id == FilterList.UNSAFE }
+        val on = before.map { if (it.id == FilterList.UNSAFE) it.copy(enabled = true, rules = 1200, updated = 5) else it }
+        val (lists, renamed) = FilterList.complete(on)
+        assertTrue(renamed.isEmpty())
+        assertEquals(FilterList.defaults().map { it.id }.toSet(), lists.map { it.id }.toSet())
+        assertTrue(lists.filter { it.row == FilterList.UNSAFE }.all { it.enabled })
+        assertEquals(1200, lists.single { it.id == FilterList.UNSAFE }.rules)
+        // The other categories stay as they were.
+        assertTrue(lists.filter { it.site && it.row != FilterList.UNSAFE }.none { it.enabled })
+        // Off, the new lists are off too.
+        assertTrue(FilterList.complete(before).first.filter { it.row == FilterList.UNSAFE }.none { it.enabled })
+    }
+
+    @Test
+    fun unsafeListsThatDontSayHowOftenAreRefreshedDaily() {
+        val hour = 60 * 60 * 1000L
+        val now = 1000 * 24 * hour
+        val pl = FilterList(FilterList.UNSAFE_PL, "pl", FilterList.UNSAFE_PL_URL, rules = 130_000, updated = now - 25 * hour, site = true)
+        assertTrue(FilterList.isDue(pl, installed = 0, now = now))
+        assertFalse(FilterList.isDue(pl.copy(updated = now - 23 * hour), installed = 0, now = now))
+        // Another category without "Expires" keeps the usual four days.
+        val drugs = FilterList(FilterList.DRUGS, "d", FilterList.DRUGS_URL, rules = 26_000, updated = now - 25 * hour, site = true)
+        assertFalse(FilterList.isDue(drugs, installed = 0, now = now))
+        assertTrue(FilterList.isDue(drugs.copy(updated = now - 97 * hour), installed = 0, now = now))
+    }
+
+    @Test
+    fun theUnsafeListsFormatsGiveTheirDomains() {
+        // A hosts file with a header, and plain domains.
+        val hosts = CompiledList.sitesOnly(CompiledList.parse("""
+            # Title: Phishing filter
+            # Expires: 1 day
+            # License: CC BY-SA 4.0
+            0.0.0.0 bank-login.example
+            0.0.0.0 parcel-fee.example
+        """.trimIndent().reader().buffered()))
+        assertEquals(2, hosts.rules)
+        assertTrue(hosts.domains.isBlocked("bank-login.example") && hosts.domains.isBlocked("www.parcel-fee.example"))
+        assertFalse(hosts.domains.isBlocked("example"))
+        val plain = CompiledList.sitesOnly(CompiledList.parse("""
+            sign-in-check.example
+            delivery-pay.example
+        """.trimIndent().reader().buffered()))
+        assertEquals(2, plain.rules)
+        assertTrue(plain.domains.isBlocked("delivery-pay.example"))
+        assertFalse(plain.domains.isBlocked("pay.example"))
     }
 }

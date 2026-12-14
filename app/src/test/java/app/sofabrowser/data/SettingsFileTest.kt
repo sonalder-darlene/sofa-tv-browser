@@ -120,6 +120,20 @@ class SettingsFileTest {
         assertEquals(1, SettingsFile.cleanLists(listOf(ListChoice(null, "http://lists.example/plain.txt", on = true, site = false)), http = true).size)
     }
 
+    @Test fun theUnsafeRowsListsAreKnownAndAFileFromBeforeKeepsItsSwitch() {
+        val lists = SettingsFile.cleanLists(listOf(
+            ListChoice(FilterList.UNSAFE, FilterList.UNSAFE_URL, on = true, site = true),
+            ListChoice(FilterList.UNSAFE_PL, "https://elsewhere.example/pl.txt", on = true, site = false),
+        ))
+        assertEquals(listOf(
+            ListChoice(FilterList.UNSAFE, FilterList.UNSAFE_URL, on = true, site = true),
+            ListChoice(FilterList.UNSAFE_PL, FilterList.UNSAFE_PL_URL, on = true, site = true),
+        ), lists)
+        // A file from before the row had four lists names only its first one, which switches the row.
+        val before = listOf(ListChoice(FilterList.UNSAFE, FilterList.UNSAFE_URL, on = true, site = true))
+        assertEquals(before, SettingsFile.cleanLists(before))
+    }
+
     @Test fun entriesAreWebAddressesOnce() {
         val entries = SettingsFile.cleanEntries(listOf(
             BookmarkFile.Entry("A\nsite", "https://a.example/", 5),

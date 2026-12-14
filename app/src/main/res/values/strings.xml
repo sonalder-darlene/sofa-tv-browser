@@ -321,11 +321,11 @@
     <string name="site_filters_on">%d on</string>
     <string name="site_adult">Adult sites</string>
     <string name="site_gambling">Gambling</string>
-    <string name="site_unsafe">Unsafe sites</string>
-    <string name="site_unsafe_what">Fake download sites and malware</string>
+    <string name="site_unsafe">Unsafe and phishing sites</string>
+    <string name="site_unsafe_what">Fake downloads, malware, and fake bank, delivery or sign-in pages</string>
     <string name="site_drugs">Drugs</string>
-    <string name="site_drugs_warning">Updated rarely; also blocks some medicine information sites</string>
-    <string name="site_drugs_confirm">This list is updated rarely, and it also blocks some sites about medicines and their effects.\n\nWhen it blocks a site you need, choose Allow this site on the block screen.</string>
+    <string name="site_drugs_warning">No longer updated by its authors; also blocks some medicine information sites</string>
+    <string name="site_drugs_confirm">This list is no longer maintained: its authors stopped updating it in 2026, so new sites won\'t be added. It also blocks some sites about medicines and their effects.\n\nWhen it blocks a site you need, choose Allow this site on the block screen.</string>
     <string name="site_list_downloading">Downloading…</string>
     <string name="site_list_download_failed">Couldn\'t download the list. %s</string>
     <plurals name="sites_count">

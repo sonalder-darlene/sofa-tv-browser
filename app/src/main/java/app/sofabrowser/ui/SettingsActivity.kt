@@ -2,6 +2,7 @@ package app.sofabrowser.ui
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -743,7 +744,7 @@ class SettingsActivity : Activity() {
 
     /** The Site filters row's value on the main page: Off, the lists on, or how many. */
     private fun sitesValue(): String {
-        val on = blocker.lists.filter { it.site && it.enabled }
+        val on = blocker.lists.filter { it.site && it.enabled }.distinctBy { it.row }
         return when {
             on.isEmpty() -> getString(R.string.filter_list_off)
             on.size <= 2 -> on.joinToString(", ") { siteListName(this, it) }
@@ -766,7 +767,7 @@ class SettingsActivity : Activity() {
         // Drugs last: its list over-blocks, so it comes after the others, with its warning.
         val first = category(FilterList.ADULT)?.let { siteSwitch(it) }
         category(FilterList.GAMBLING)?.let { gamblingRow(it) }
-        category(FilterList.UNSAFE)?.let { siteSwitch(it, getString(R.string.site_unsafe_what)) }
+        category(FilterList.UNSAFE)?.let { siteSwitch(rowList(it, sites), getString(R.string.site_unsafe_what)) }
         category(FilterList.DRUGS)?.let { siteSwitch(it, getString(R.string.site_drugs_warning), confirm = R.string.site_drugs_confirm) }
 
         section(R.string.your_lists)
@@ -779,6 +780,19 @@ class SettingsActivity : Activity() {
             }
         }
         (list.getChildAt(focused)?.takeIf { it.isFocusable } ?: first)?.requestFocus()
+    }
+
+    /**
+     * The lists of [head]'s row taken as one, for its line: on when one is, the sites of those on added up, the
+     * oldest update and the first error among them; named after them all, as its line says where it comes from.
+     */
+    private fun rowList(head: FilterList, sites: List<FilterList>): FilterList {
+        val members = sites.filter { it.row == head.id }
+        val on = members.filter { it.enabled }
+        val shown = on.ifEmpty { members }
+        return head.copy(name = shown.joinToString(", ") { it.name }, enabled = on.isNotEmpty(), rules = on.sumOf { it.rules },
+            updated = shown.filter { it.updated > 0 }.minOfOrNull { it.updated } ?: 0L,
+            error = shown.firstNotNullOfOrNull { it.error })
     }
 
     /** The line under a Site filters list: where it comes from, [note], and its state (downloading, sites, updated, failed). */
@@ -804,9 +818,12 @@ class SettingsActivity : Activity() {
         row(siteListName(this, l), siteStatus(l, note), Toggle(this, l.enabled || l.id in pending)) {
             if (l.id in pending) return@row
             if (!l.enabled && confirm != null) {
-                dialog().setTitle(siteListName(this, l)).setMessage(confirm)
+                val d = dialog().setTitle(siteListName(this, l)).setMessage(confirm)
                     .setPositiveButton(R.string.turn_on) { _, _ -> setSite(l, true) }
-                    .setNegativeButton(R.string.cancel, null).show()
+                    .setNegativeButton(R.string.cancel, null).create()
+                // The question is there to make one stop and read: OK as it opens leaves things as they were.
+                d.setOnShowListener { d.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus() }
+                d.show()
             } else setSite(l, !l.enabled)
         }
 
@@ -1182,7 +1199,7 @@ class SettingsActivity : Activity() {
         private const val FALLBACK = "fallback"
 
         /** What Site filters calls [list]: a category's name, or the name of a list the user added. */
-        fun siteListName(context: Context, list: FilterList): String = when (list.id) {
+        fun siteListName(context: Context, list: FilterList): String = when (list.row) {
             FilterList.ADULT -> R.string.site_adult
             FilterList.GAMBLING -> R.string.site_gambling
             FilterList.UNSAFE -> R.string.site_unsafe

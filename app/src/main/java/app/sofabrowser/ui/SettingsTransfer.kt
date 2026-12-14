@@ -308,6 +308,8 @@ class SettingsTransfer(private val activity: Activity, private val imported: () 
     private fun applyLists(choices: List<ListChoice>, lists: List<FilterList>): Boolean {
         var switchedOn = false
         for (c in choices) {
+            // A row that switches several lists follows its first one; the others go with it.
+            if (c.id != null && FilterList.rowOf(c.id) != c.id) continue
             val here = lists.firstOrNull { if (c.id != null) it.id == c.id else it.url == c.url && it.site == c.site }
             when {
                 here == null -> if (c.on) { blocker.add(c.url, c.site) {}; switchedOn = true }
