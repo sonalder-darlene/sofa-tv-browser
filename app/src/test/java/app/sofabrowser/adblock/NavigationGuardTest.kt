@@ -218,4 +218,55 @@ class NavigationGuardTest {
         assertEquals(Verdict.ALLOW, guard.navigation(gesture = true, redirect = false, listed = false, blocking = false,
             fromLink = false, crossSite = true))
     }
+
+    @Test
+    fun intentFallbackNeedsThePressInTheMainFrame() {
+        guard.onInput()
+        assertEquals(true, guard.intentFallback(gesture = true, redirect = false, mainFrame = true))
+        assertEquals(false, guard.intentFallback(gesture = true, redirect = false, mainFrame = false))
+        assertEquals(false, guard.intentFallback(gesture = false, redirect = false, mainFrame = true))
+    }
+
+    @Test
+    fun intentFallbackOnARedirectFollowsWhoStartedTheNavigation() {
+        guard.onInput()
+        guard.navigation(gesture = true, redirect = false, listed = false, blocking = true)
+        assertEquals(true, guard.intentFallback(gesture = false, redirect = true, mainFrame = true))
+        guard.navigation(gesture = false, redirect = false, listed = false, blocking = true)
+        assertEquals(false, guard.intentFallback(gesture = false, redirect = true, mainFrame = true))
+    }
+
+    @Test
+    fun thePressedIntentLinksOwnFallbackIsALinkNotATabUnder() {
+        // The press was on an intent: link whose fallback is on another host, and a script asked for a window on it.
+        guard.onInput()
+        guard.windowRequested(gesture = true)
+        assertEquals(true, guard.intentFallback(gesture = true, redirect = false, mainFrame = true))
+        // The browser passes fromLink = true for the pressed link's own fallback: the page goes there ...
+        assertEquals(Verdict.ALLOW, guard.navigation(gesture = true, redirect = false, listed = false, blocking = true,
+            fromLink = true, crossSite = true))
+        // ... and the script's window on the same press is refused.
+        assertEquals(Verdict.BLOCK, guard.newWindow(blocking = true, listed = false))
+        // A fallback the press wasn't on (a script's other intent: address) is still a tab-under.
+        guard.onInput()
+        guard.windowRequested(gesture = true)
+        assertEquals(Verdict.BLOCK, guard.navigation(gesture = true, redirect = false, listed = false, blocking = true,
+            fromLink = false, crossSite = true))
+    }
+
+    @Test
+    fun intentFallbackNotOnATapSofaMakesOnItsOwn() {
+        guard.onUnattendedInput()
+        assertEquals(false, guard.intentFallback(gesture = true, redirect = false, mainFrame = true))
+    }
+
+    @Test
+    fun allowOnceKeepsOnlyWebAddresses() {
+        guard.blocked("https://a.example/", 1_000)
+        assertEquals("https://a.example/", guard.pending(1_000))
+        guard.blocked("magnet:?xt=urn:btih:0", 2_000)
+        assertNull(guard.pending(2_000))
+        guard.blocked("javascript:alert(1)", 3_000)
+        assertNull(guard.takePending(3_000))
+    }
 }

@@ -85,12 +85,23 @@ class NavigationGuard {
         return if (blocking && listed && !userChain) Verdict.BLOCK else Verdict.ALLOW
     }
 
+    /**
+     * Whether an `intent:` link may send the tab to its web fallback (`browser_fallback_url`). Only in the main frame,
+     * and only on the user's own press, or on a redirect hop of a navigation the user started: a frame or a script
+     * on its own would use it to send the page anywhere. The fallback then passes [navigation] like any address.
+     */
+    fun intentFallback(gesture: Boolean, redirect: Boolean, mainFrame: Boolean): Boolean =
+        mainFrame && if (redirect) userChain else gesture && inputUnattended != input
+
     private var pendingUrl: String? = null
     private var pendingAt = 0L
 
-    /** Remembers the latest blocked address, so the menu can offer to open it once. Times are in milliseconds. */
+    /**
+     * Remembers the latest blocked address, so the menu can offer to open it once. Times are in milliseconds. Only a
+     * web address can be opened: "Allow once" loads it as Sofa's own navigation, so another one leaves nothing to open.
+     */
     fun blocked(url: String, now: Long) {
-        pendingUrl = url
+        pendingUrl = url.takeIf { it.startsWith("http://") || it.startsWith("https://") }
         pendingAt = now
     }
 

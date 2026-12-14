@@ -184,7 +184,7 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
             debug("trap link removed: $url")
             adBlocker.countBlocked()
             guard.blocked(url, SystemClock.uptimeMillis())
-            host.onPopupBlocked(url)
+            host.onPopupBlocked(url.takeIf(::isWebUrl))
         }
         view.webViewClient = client
         view.webChromeClient = chrome
@@ -365,21 +365,25 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
                 } || request.isForMainFrame && switchBrowseAs(view, request)
                 "about", "data", "blob", "javascript", null -> false
                 "intent" -> {
-                    // Never launch other apps from web content; follow the page's own web fallback if it has one.
-                    val fallback = runCatching { Intent.parseUri(url.toString(), Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url") }.getOrNull()
-                    if (fallback != null && (fallback.startsWith("https://") || fallback.startsWith("http://"))) view.post { if (web === view) load(fallback) }
-                    else host.onBlockedLink(url.toString())
+                    // Never launch other apps from web content. The page's own web fallback is followed only on the
+                    // user's press in the main frame (NavigationGuard.intentFallback), and passes the same checks as a link.
+                    val fallback = webFallbackOf(url.toString())
+                    if (fallback == null || hidden || !guard.intentFallback(request.hasGesture(), request.isRedirect, request.isForMainFrame)) {
+                        host.onBlockedLink(url.toString())
+                    } else {
+                        val site = adBlocker.siteListed(fallback)
+                        // A press on the intent: link itself leads to its fallback, though that is on another host: a
+                        // link, not a tab-under. Another fallback a script picks on the same press still isn't.
+                        val pressed = pressedLink(view)
+                        val fromLink = pressed.leadsTo(fallback) || pressed?.let(::webFallbackOf) == fallback
+                        if (site != null) host.onSiteBlocked(fallback, site, replaced = false)
+                        else if (!blockNavigation(view, request, fallback, fromLink)) view.post { if (web === view) load(fallback) }
+                    }
                     true
                 }
                 else -> {
-                    // A link to another app goes out only when the user clicked it: a magnet link straight away, others
-                    // after a question. A tap Watch by itself made is nobody's click.
-                    val link = url.toString()
-                    when (appLink(link, guard.pressed(request.hasGesture()))) {
-                        AppLink.OPEN -> host.onAppLink(link, ask = false)
-                        AppLink.ASK -> host.onAppLink(link, ask = true)
-                        AppLink.BLOCK -> host.onBlockedLink(link)
-                    }
+                    // A tap Watch by itself made is nobody's click.
+                    handOut(url.toString(), clicked = guard.pressed(request.hasGesture()))
                     true
                 }
             }
@@ -533,6 +537,13 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
         return PanelScale.of(mode.physicalWidth, mode.physicalHeight, dm.widthPixels, dm.heightPixels)
     }
 
+    /** A link to another app goes out only when the user [clicked] it: a magnet link at once, others after a question. */
+    private fun handOut(link: String, clicked: Boolean) = when (appLink(link, clicked)) {
+        AppLink.OPEN -> host.onAppLink(link, ask = false)
+        AppLink.ASK -> host.onAppLink(link, ask = true)
+        AppLink.BLOCK -> host.onBlockedLink(link)
+    }
+
     /** Loads a window's first address in [view], unless the pop-up rules block it. */
     private fun openWindow(view: WebView, url: String, opener: String?, pressed: String?) {
         if (hidden) { hold(url); return }
@@ -543,7 +554,11 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
         if (verdict == NavigationGuard.Verdict.BLOCK) {
             adBlocker.countBlocked()
             guard.blocked(url, SystemClock.uptimeMillis())
-            host.onPopupBlocked(url)
+            host.onPopupBlocked(url.takeIf(::isWebUrl))
+        } else if (!isWebUrl(url)) {
+            // Loaded by Sofa, any other scheme would skip what links to it go through: it goes out as a link to another
+            // app does, clicked when the press was on a link to it (a magnet link that opens in a new window).
+            handOut(url, clicked = guard.pressed(true) && pressed.leadsTo(url))
         } else {
             // The window came from a press, so its redirects are the user's too.
             guard.userNavigation()
@@ -551,16 +566,19 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
         }
     }
 
-    /** True when the pop-up and redirect rules (NavigationGuard) stop a main-frame navigation or redirect hop. */
-    private fun blockNavigation(view: WebView, request: WebResourceRequest): Boolean {
-        val url = request.url.toString()
+    /**
+     * True when the pop-up and redirect rules (NavigationGuard) stop a main-frame navigation or redirect hop to [url]:
+     * the request's own address, or the web fallback of an intent: link. [fromLink]: the press was on a link to [url].
+     */
+    private fun blockNavigation(view: WebView, request: WebResourceRequest, url: String = request.url.toString(),
+                                fromLink: Boolean = pressedLink(view).leadsTo(url)): Boolean {
         // The per-site switch of the page the navigation left, not of a host the chain passes through.
         if (!request.isRedirect) chainHost = pageHost
         val target = hostOf(url)?.lowercase()
         val crossSite = target != null && chainHost?.let { !Sites.same(target, it.lowercase()) } == true
         val verdict = guard.navigation(request.hasGesture(), request.isRedirect, isWebUrl(url) && adBlocker.pageListed(url),
-            blocking(chainHost), fromLink = pressedLink(view).leadsTo(url), crossSite = crossSite)
-        debug("navigation $verdict: $url gesture=${request.hasGesture()} redirect=${request.isRedirect}")
+            blocking(chainHost), fromLink = fromLink, crossSite = crossSite)
+        debug("navigation $verdict: $url gesture=${request.hasGesture()} redirect=${request.isRedirect} link=$fromLink")
         if (verdict == NavigationGuard.Verdict.ALLOW) return false
         adBlocker.countBlocked()
         guard.blocked(url, SystemClock.uptimeMillis())
@@ -612,6 +630,11 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
     }
 
     private val noReply = Handler(Looper.getMainLooper()) { true }
+
+    /** The web address an intent: link opens when no app takes it (`S.browser_fallback_url`), or null. */
+    private fun webFallbackOf(uri: String): String? =
+        if (!uri.startsWith("intent:", ignoreCase = true)) null
+        else runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url") }.getOrNull()?.takeIf(::isWebUrl)
 
     /**
      * Whether a press on the link [this] (see [pressedLink]) explains going to [url]. A link whose address isn't known
