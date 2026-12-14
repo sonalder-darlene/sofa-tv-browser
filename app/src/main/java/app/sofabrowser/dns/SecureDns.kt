@@ -7,6 +7,7 @@ import android.net.Network
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import android.util.Log
 import android.widget.Toast
 import androidx.webkit.ProxyConfig
@@ -17,12 +18,15 @@ import app.sofabrowser.Prefs
 import app.sofabrowser.R
 import app.sofabrowser.SofaApp
 import java.io.IOException
+import java.net.Authenticator
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.PasswordAuthentication
 import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URI
+import java.security.SecureRandom
 import kotlin.concurrent.thread
 
 /**
@@ -34,7 +38,8 @@ import kotlin.concurrent.thread
  * WebView and HttpURLConnection can't be given a resolver, but both take a proxy: a [LoopbackProxy] on 127.0.0.1 does
  * the lookups, WebView is pointed at it with ProxyController, and every HttpURLConnection in the app (Sofa Player,
  * downloads, filter lists, search suggestions, the updater) through the default ProxySelector. A network with its
- * own HTTP proxy keeps it, and Custom DNS stays unused there (that proxy does the lookups).
+ * own HTTP proxy keeps it, and Custom DNS stays unused there (that proxy does the lookups). The proxy takes only
+ * requests that carry a secret made for this run of Sofa.
  *
  * While a DNS is chosen, a change of the TV's network (Wi-Fi back after sleep, another network) forgets the cached
  * answers, the servers marked as not answering and the connections kept open, and checks the network's proxy again.
@@ -44,7 +49,8 @@ object SecureDns {
     private const val TAG = "SofaDns"
     private val main = Handler(Looper.getMainLooper())
 
-    private var proxy: LoopbackProxy? = null
+    /** Read by HttpURLConnection's threads too (ProxyLogin). */
+    @Volatile private var proxy: LoopbackProxy? = null
     /** Read from the network callback's thread too. */
     @Volatile private var servers: List<Server> = emptyList()
     @Volatile private var resolver: Resolver? = null
@@ -78,11 +84,12 @@ object SecureDns {
         val r = Resolver(chosen.map { s -> Resolver.Server { host, type -> s.query(host, type) } }, strict = strict,
             onUnreachable = { tellUnreachable(app, strict) })
         resolver = r
-        val p = proxy ?: try { LoopbackProxy(r::lookup).also { it.start(); proxy = it } } catch (e: IOException) {
+        val p = proxy ?: try { LoopbackProxy(r::lookup, credentials).also { it.start(); proxy = it } } catch (e: IOException) {
             Log.w(TAG, "No loopback proxy: $e"); return stop()
         }
         p.resolve = r::lookup
         Selector.install(p.port)
+        Authenticator.setDefault(ProxyLogin)
         if (!webViewOverridden && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
             ProxyController.getInstance().setProxyOverride(
                 ProxyConfig.Builder().addProxyRule("127.0.0.1:${p.port}").build(), main::post) {}
@@ -195,6 +202,44 @@ object SecureDns {
             .getOrElse { return !System.getProperty("http.proxyHost").isNullOrEmpty() }
         return info != null && (!info.host.isNullOrEmpty() || info.pacFileUrl != Uri.EMPTY)
     }
+
+    // The loopback proxy asks every request for a secret made for this run of Sofa (LoopbackProxy), so other apps on
+    // the TV can't use it. Sofa's own connections answer with ProxyLogin, WebView through Browser (proxyLogin).
+
+    private val password: String by lazy {
+        val secret = ByteArray(24).also { SecureRandom().nextBytes(it) }
+        Base64.encodeToString(secret, Base64.NO_WRAP or Base64.NO_PADDING or Base64.URL_SAFE)
+    }
+
+    /** `user:password` in Base64, as `Proxy-Authorization: Basic` carries it. */
+    private val credentials: String by lazy {
+        Base64.encodeToString("${LoopbackProxy.USER}:$password".toByteArray(Charsets.US_ASCII), Base64.NO_WRAP)
+    }
+
+    /**
+     * The user name and secret for WebView, when the proxy asks for them: Custom DNS on, the challenge from the
+     * loopback proxy's address ([host]) with its realm. Null for anything else, which WebView then cancels.
+     */
+    fun proxyLogin(host: String?, realm: String?): Pair<String, String>? {
+        val p = proxy
+        val ours = p != null && webViewOverridden && realm == LoopbackProxy.REALM &&
+            (host == LOOPBACK || host == "$LOOPBACK:${p.port}")
+        if (BuildConfig.DEBUG) Log.d(TAG, "proxy login asked by WebView: host=$host realm=$realm, ${if (ours) "answered" else "not ours"}")
+        return if (ours) LoopbackProxy.USER to password else null
+    }
+
+    /** Answers the loopback proxy's `407` for HttpURLConnection (Sofa Player, downloads, lists…), and nothing else. */
+    private object ProxyLogin : Authenticator() {
+        override fun getPasswordAuthentication(): PasswordAuthentication? {
+            val p = proxy ?: return null
+            val ours = requestorType == RequestorType.PROXY && requestingPort == p.port &&
+                (requestingSite?.isLoopbackAddress == true || requestingHost == LOOPBACK || requestingHost == "localhost")
+            if (BuildConfig.DEBUG) Log.d(TAG, "proxy login asked by the app: ${if (ours) "answered" else "not ours"}")
+            return if (ours) PasswordAuthentication(LoopbackProxy.USER, password.toCharArray()) else null
+        }
+    }
+
+    private const val LOOPBACK = "127.0.0.1"
 
     /** Sends HttpURLConnection's http and https requests to the loopback proxy while Custom DNS is on. */
     private object Selector : ProxySelector() {

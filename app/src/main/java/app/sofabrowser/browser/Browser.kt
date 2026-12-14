@@ -16,6 +16,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.util.Log
 import android.view.View
+import android.webkit.HttpAuthHandler
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -36,6 +37,8 @@ import app.sofabrowser.adblock.FilterList
 import app.sofabrowser.adblock.InPageBlocking
 import app.sofabrowser.adblock.NavigationGuard
 import app.sofabrowser.adblock.Sites
+import app.sofabrowser.dns.LoopbackProxy
+import app.sofabrowser.dns.SecureDns
 import java.io.ByteArrayInputStream
 
 /**
@@ -123,6 +126,12 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
     private val guard = NavigationGuard()
     /** Set while Sofa taps the page on its own ([unattended]), so the guard doesn't take that tap for the user's. */
     private var tappingAlone = false
+    /**
+     * A page asked this tab for an address on the TV itself (127.x, localhost): from then on WebView's login questions
+     * are never answered with Custom DNS's secret, which a service on the TV could otherwise ask for under the proxy's
+     * name. Kept for the tab's life: a request of the page before can still be under way.
+     */
+    @Volatile private var askedLoopback = false
     private val frames = PlaybackFrames()
 
     /** Video streams the current page fetched, for Sofa Player and "Play in…". */
@@ -314,6 +323,7 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url.toString()
+            if (!askedLoopback && LoopbackProxy.isLoopbackHost(request.url.host)) askedLoopback = true
             // Out of sight, a page that posts a form to go elsewhere slips past shouldOverrideUrlLoading, which never
             // sees a POST. Held here instead, before the page's state switches over: an empty 204 makes WebView drop
             // the navigation, so the page stays as it was.
@@ -387,6 +397,12 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
                     true
                 }
             }
+        }
+
+        override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String?, realm: String?) {
+            // Only Custom DNS's loopback proxy is answered (with its secret); sites asking for a login are refused, as before.
+            val login = if (askedLoopback) null else SecureDns.proxyLogin(host, realm)
+            if (login != null) handler.proceed(login.first, login.second) else handler.cancel()
         }
 
         @SuppressLint("WebViewClientOnReceivedSslError")
