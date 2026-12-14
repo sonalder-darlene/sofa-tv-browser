@@ -21,25 +21,28 @@ class StreamSniffer {
     private var file: Stream? = null
 
     /**
-     * Every subresource request the page makes; [listed] is true for blocklisted hosts, whose videos are ads.
-     * [headers] are the request's own, as WebView reports them.
+     * Every subresource request the page makes; [listed] says whether its host is blocklisted (its videos are ads), and
+     * is asked only for a video address. [headers] are the request's own, as WebView reports them. Most requests are
+     * scripts and pictures: they leave at the extension, before the lock and the lookup.
      */
-    @Synchronized
-    fun request(url: String, listed: Boolean, headers: Map<String, String> = emptyMap()) {
-        if (listed || !(url.startsWith("https://") || url.startsWith("http://"))) return
-        fun header(name: String) = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value?.takeIf { it.isNotBlank() }
+    fun request(url: String, listed: () -> Boolean, headers: Map<String, String> = emptyMap()) {
+        if (!(url.startsWith("https://") || url.startsWith("http://"))) return
         val manifest = when (extensionOf(url)) {
             "m3u8", "mpd" -> true
             "mp4", "m4v", "webm", "mkv", "mov" -> false
             else -> return
         }
+        if (listed()) return
+        fun header(name: String) = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value?.takeIf { it.isNotBlank() }
         val stream = Stream(url, manifest, header("Referer"), header("Origin"))
-        if (!manifest) { file = stream; return }
-        if (earliest.size < EARLIEST && earliest.none { it.url == url }) earliest += stream
-        // A live playlist is fetched again and again; it moves up instead of filling the list.
-        manifests.removeAll { it.url == url }
-        manifests.addLast(stream)
-        while (manifests.size > MAX_MANIFESTS) manifests.removeFirst()
+        synchronized(this) {
+            if (!manifest) { file = stream; return }
+            if (earliest.size < EARLIEST && earliest.none { it.url == url }) earliest += stream
+            // A live playlist is fetched again and again; it moves up instead of filling the list.
+            manifests.removeAll { it.url == url }
+            manifests.addLast(stream)
+            while (manifests.size > MAX_MANIFESTS) manifests.removeFirst()
+        }
     }
 
     /**
