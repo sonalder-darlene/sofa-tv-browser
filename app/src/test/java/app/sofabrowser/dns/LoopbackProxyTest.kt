@@ -217,3 +217,46 @@ class ClosingResponseTest {
         }
     }
 }
+
+/** The proxy itself, on a real loopback socket. */
+class LoopbackProxyServerTest {
+
+    @Test(timeout = 10_000)
+    fun aHeadSentByteByByteMustArriveInTime() {
+        val proxy = LoopbackProxy({ emptyList() }, headDeadlineMs = 300).apply { start() }
+        try {
+            Socket(InetAddress.getLoopbackAddress(), proxy.port).use { s ->
+                val started = System.nanoTime()
+                val out = s.getOutputStream()
+                // One byte every 50 ms never trips a per-read timeout; the deadline for the whole head does.
+                val closed = runCatching {
+                    repeat(200) { out.write('X'.code); out.flush(); Thread.sleep(50) }
+                }.isFailure || s.getInputStream().read() == -1
+                assertTrue(closed)
+                assertTrue((System.nanoTime() - started) / 1_000_000 < 5_000)
+            }
+        } finally {
+            proxy.close()
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun theDevicesOwnAddressesAreRefused() {
+        val own = java.net.NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback }.flatMap { it.inetAddresses.toList() }
+            .firstOrNull { it is java.net.Inet4Address }
+        org.junit.Assume.assumeTrue(own != null)
+        ServerSocket(0, 1, InetAddress.getByAddress(ByteArray(4))).use { service ->
+            val proxy = LoopbackProxy({ listOf(own!!) }).apply { start() }
+            try {
+                Socket(InetAddress.getLoopbackAddress(), proxy.port).use { s ->
+                    s.getOutputStream().apply { write("CONNECT tv.example:${service.localPort} HTTP/1.1\r\n\r\n".toByteArray()); flush() }
+                    val answer = s.getInputStream().bufferedReader(Charsets.ISO_8859_1).readLine()
+                    assertTrue(answer, answer.startsWith(LoopbackProxy.REFUSED))
+                }
+            } finally {
+                proxy.close()
+            }
+        }
+    }
+}

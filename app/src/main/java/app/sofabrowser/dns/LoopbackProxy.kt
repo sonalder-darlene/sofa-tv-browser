@@ -6,13 +6,14 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.Proxy
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
-import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -23,10 +24,14 @@ import java.util.concurrent.TimeUnit
  * HTTPS goes through as a `CONNECT` tunnel, so TLS stays end to end between the page and the site; plain HTTP is
  * forwarded one request per connection. Nothing is logged, cached or changed beyond the proxy headers.
  *
- * Only loopback can connect (the socket is bound there), and the proxy never connects to loopback itself, so it
- * can't reach services on the device or loop into itself.
+ * Only loopback can connect (the socket is bound there), which other apps on the device can do too. The proxy never
+ * connects to loopback, to an any-local address or to one of the device's own addresses, so it can't reach services
+ * on the device or loop into itself. A client must send its whole request head within [headDeadlineMs].
  */
-class LoopbackProxy(@Volatile var resolve: (String) -> List<InetAddress>) {
+class LoopbackProxy(
+    @Volatile var resolve: (String) -> List<InetAddress>,
+    private val headDeadlineMs: Long = HEAD_DEADLINE_MS,
+) {
 
     private val server = ServerSocket(0, 64, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
     val port: Int = server.localPort
@@ -35,17 +40,25 @@ class LoopbackProxy(@Volatile var resolve: (String) -> List<InetAddress>) {
         Thread(null, r, "sofa-proxy", 256 * 1024L).apply { isDaemon = true }
     }
 
+    /** Closes a client that hasn't sent its whole request head in time. */
+    private val watchdog = ScheduledThreadPoolExecutor(1) { r -> Thread(r, "sofa-proxy-watchdog").apply { isDaemon = true } }
+        .apply { removeOnCancelPolicy = true }
+
     fun start() {
         Thread({
             while (!server.isClosed) {
                 val client = try { server.accept() } catch (_: IOException) { break }
-                try { workers.execute { serve(client) } } catch (_: RejectedExecutionException) { closeQuietly(client) }
+                // Rejected when every worker is busy; a thread that can't start (out of memory) is no reason to crash.
+                try { workers.execute { serve(client) } } catch (_: Throwable) { closeQuietly(client) }
             }
         }, "sofa-proxy-accept").apply { isDaemon = true }.start()
     }
 
     /** Stops taking connections; tunnels already open run until both sides close them or they go idle. */
-    fun close() = closeQuietly(server)
+    fun close() {
+        closeQuietly(server)
+        watchdog.shutdownNow()
+    }
 
     private fun serve(client: Socket) {
         var upstream: Socket? = null
@@ -54,7 +67,8 @@ class LoopbackProxy(@Volatile var resolve: (String) -> List<InetAddress>) {
             client.soTimeout = HEAD_TIMEOUT_MS
             val input = BufferedInputStream(client.getInputStream())
             val out = client.getOutputStream()
-            val head = readHead(input) ?: return
+            val deadline = watchdog.schedule({ closeQuietly(client) }, headDeadlineMs, TimeUnit.MILLISECONDS)
+            val head = try { readHead(input) } finally { deadline.cancel(false) } ?: return
             val request = parse(head) ?: return reply(out, 400, "Bad Request")
             upstream = try { connect(request.host, request.port) } catch (e: IOException) {
                 return refuse(out, if (e is UnknownHostException) "no address for ${request.host}" else "can't reach ${request.host}")
@@ -66,7 +80,8 @@ class LoopbackProxy(@Volatile var resolve: (String) -> List<InetAddress>) {
                 upstream.getOutputStream().apply { write(request.forwardHead); flush() }
             }
             pipe(input, client, upstream, oneRequest = !request.connect)
-        } catch (_: IOException) {
+        } catch (_: Throwable) {
+            // A failed connection, or a thread that couldn't start: this client goes, the proxy stays.
         } finally {
             upstream?.let(::closeQuietly)
             closeQuietly(client)
@@ -77,7 +92,10 @@ class LoopbackProxy(@Volatile var resolve: (String) -> List<InetAddress>) {
         val addresses = resolve(host)
         var failure: IOException? = null
         for (address in addresses) {
-            if (address.isLoopbackAddress || address.isAnyLocalAddress) { failure = IOException("Loopback refused"); continue }
+            if (address.isLoopbackAddress || address.isAnyLocalAddress || address in ownAddresses()) {
+                failure = IOException("Own address refused")
+                continue
+            }
             val socket = Socket(Proxy.NO_PROXY)
             try {
                 socket.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MS)
@@ -90,6 +108,20 @@ class LoopbackProxy(@Volatile var resolve: (String) -> List<InetAddress>) {
             }
         }
         throw failure ?: IOException("No address")
+    }
+
+    /** The device's own addresses on every interface, and when they were read. */
+    @Volatile private var own: Pair<Long, Set<InetAddress>>? = null
+
+    /** The device's own addresses, read again at most every [OWN_ADDRESSES_MS]: a network change brings new ones. */
+    private fun ownAddresses(): Set<InetAddress> {
+        val now = System.nanoTime()
+        own?.let { (at, set) -> if (now - at < OWN_ADDRESSES_MS * 1_000_000) return set }
+        val set = runCatching {
+            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().flatMapTo(HashSet()) { it.inetAddresses.toList() }
+        }.getOrDefault(emptySet())
+        own = now to set
+        return set
     }
 
     /**
@@ -190,6 +222,9 @@ class LoopbackProxy(@Volatile var resolve: (String) -> List<InetAddress>) {
     companion object {
         private const val MAX_THREADS = 512
         private const val HEAD_TIMEOUT_MS = 30_000
+        /** The whole request head must arrive within this time, however slowly its bytes come. */
+        private const val HEAD_DEADLINE_MS = 10_000L
+        private const val OWN_ADDRESSES_MS = 5_000L
         private const val CONNECT_TIMEOUT_MS = 8_000
         /** A tunnel with no bytes either way for this long is closed (see [pipe]). */
         private const val IDLE_MS = 5 * 60_000L
