@@ -190,10 +190,20 @@ class HomeView(context: Context, private val listener: Listener) : FrameLayout(c
         picture = null
     }
 
-    /** Shows the accent dot on Downloads while something is downloading. */
-    fun setDownloadsActive(active: Boolean) = downloadsButton.set(
-        if (active) R.drawable.ic_downloading else R.drawable.ic_download,
-        context.getString(if (active) R.string.downloads_active else R.string.downloads))
+    /** What Downloads shows now; null before the first call. */
+    private var downloadsActive: Boolean? = null
+
+    /**
+     * Shows the accent dot on Downloads while something is downloading. Called with every progress step; the button
+     * changes (and lays out again) only when the answer does.
+     */
+    fun setDownloadsActive(active: Boolean) {
+        if (active == downloadsActive) return
+        downloadsActive = active
+        downloadsButton.set(
+            if (active) R.drawable.ic_downloading else R.drawable.ic_download,
+            context.getString(if (active) R.string.downloads_active else R.string.downloads))
+    }
 
     /**
      * The card that opened a page or a screen, as its row's place in [rows] and its [SiteCard.key]: focused again when
