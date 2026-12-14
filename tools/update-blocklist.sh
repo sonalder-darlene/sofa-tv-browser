@@ -11,6 +11,7 @@ curl -fsSL "$src" -o "$tmp"
   echo "# Source: $src"
   grep -m1 '^# Date:' "$tmp" || true
   echo "# License: MIT, Copyright (c) Steven Black"
-  awk '$1 == "0.0.0.0" && $2 != "0.0.0.0" { print $2 }' "$tmp"
+  # Sorted by reversed name, so neighbouring lines share their endings and compress well (the order is never read).
+  awk '$1 == "0.0.0.0" && $2 != "0.0.0.0" { print $2 }' "$tmp" | rev | LC_ALL=C sort | rev
 } | gzip -9n > "$out"
 echo "$(zcat "$out" | grep -vc '^#') domains -> $out ($(stat -c %s "$out") bytes)"
