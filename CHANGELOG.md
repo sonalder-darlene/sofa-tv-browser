@@ -92,6 +92,8 @@
 - **A smaller download**: about 2.16 MB instead of 2.34 MB. The built-in lists are stored in an order that packs
   tighter (the same sites, the same blocking), the TV banner is a smaller picture with the same pixels, and some
   data Sofa never reads is left out.
+- The scripts Sofa adds to every page and frame (video controls, in-page ad blocking, downloads) are sent without
+  their comments and indentation: about 28 % less text for the TV to read in each frame.
 
 ## 1.3.2 (2026-12-07)
 
