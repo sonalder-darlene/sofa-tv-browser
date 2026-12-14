@@ -2,7 +2,9 @@ package app.sofabrowser.adblock
 
 import app.sofabrowser.adblock.NavigationGuard.Verdict
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavigationGuardTest {
@@ -181,6 +183,16 @@ class NavigationGuardTest {
         guard.windowRequested(gesture = true)
         assertEquals(Verdict.BLOCK, guard.navigation(gesture = true, redirect = false, listed = false, blocking = true,
             fromLink = false, crossSite = true))
+    }
+
+    @Test
+    fun aTapSofaMakesOnItsOwnIsNoPress() {
+        assertFalse(guard.pressed(gesture = false))
+        guard.onUnattendedInput()
+        assertFalse(guard.pressed(gesture = true))
+        guard.onInput()
+        assertTrue(guard.pressed(gesture = true))
+        assertFalse(guard.pressed(gesture = false))
     }
 
     @Test

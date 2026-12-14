@@ -369,9 +369,10 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
                     true
                 }
                 else -> {
-                    // A link to another app goes out only when clicked: a magnet link straight away, others after a question.
+                    // A link to another app goes out only when the user clicked it: a magnet link straight away, others
+                    // after a question. A tap Watch by itself made is nobody's click.
                     val link = url.toString()
-                    when (appLink(link, request.hasGesture())) {
+                    when (appLink(link, guard.pressed(request.hasGesture()))) {
                         AppLink.OPEN -> host.onAppLink(link, ask = false)
                         AppLink.ASK -> host.onAppLink(link, ask = true)
                         AppLink.BLOCK -> host.onBlockedLink(link)
