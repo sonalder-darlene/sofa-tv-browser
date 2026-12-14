@@ -157,6 +157,21 @@ class NavigationGuardTest {
     }
 
     @Test
+    fun eachKeyPressMustBeCountedOrItInheritsAnEarlierWindow() {
+        // A press opened a window; later, OK on a page control (keys-to-page mode) leaves for another site.
+        guard.onInput()
+        guard.windowRequested(gesture = true)
+        assertEquals(Verdict.ALLOW, guard.newWindow(blocking = true, listed = false))
+        // Not counted, the key press looks like the window's press sending the page away too: a tab-under.
+        assertEquals(Verdict.BLOCK, guard.navigation(gesture = true, redirect = false, listed = false, blocking = true,
+            fromLink = false, crossSite = true))
+        // Counted (the browser does it where WebView receives the key), it is a press of its own.
+        guard.onInput()
+        assertEquals(Verdict.ALLOW, guard.navigation(gesture = true, redirect = false, listed = false, blocking = true,
+            fromLink = false, crossSite = true))
+    }
+
+    @Test
     fun aPressThatIsNotOnALinkCantSendThePageToAListedHost() {
         guard.onInput()
         assertEquals(Verdict.BLOCK, guard.navigation(gesture = true, redirect = false, listed = true, blocking = true,

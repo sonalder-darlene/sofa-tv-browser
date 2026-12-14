@@ -133,7 +133,14 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
     fun create(): WebView {
         destroy()
         if (app.sofabrowser.BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
-        val view = WebView(context)
+        val view = object : WebView(context) {
+            // WebView hands a key to the page without going through View.dispatchKeyEvent, so an OnKeyListener never
+            // hears OK on a focused link (keys-to-page mode). The press is counted here, where the key reaches the view.
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && event.keyCode in PRESS_KEYS) guard.onInput()
+                return super.dispatchKeyEvent(event)
+            }
+        }
         if (profilesSupported) {
             // Must happen before anything else touches the view.
             WebViewCompat.setProfile(view, if (isolated) profile else androidx.webkit.Profile.DEFAULT_PROFILE_NAME)
@@ -166,14 +173,10 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
             }
             override fun onStarted(frame: String) { view.post { host.onVideoStarted(frame) } }
         })
-        // Every press that reaches the page (the pointer's taps, a real mouse, OK in keys-to-page mode) may open one
-        // window. Both listeners only watch.
+        // Every press that reaches the page (the pointer's taps, a real mouse, OK in keys-to-page mode, counted above)
+        // may open one window. The listener only watches.
         view.setOnTouchListener { _, e ->
             if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (tappingAlone) guard.onUnattendedInput() else guard.onInput() }
-            false
-        }
-        view.setOnKeyListener { _, code, e ->
-            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && code in PRESS_KEYS) guard.onInput()
             false
         }
         PageDownloads.install(view, key)
