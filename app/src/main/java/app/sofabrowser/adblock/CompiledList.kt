@@ -162,14 +162,33 @@ class CompiledList(
      * and env_mobile are true; lines for other browsers, extensions and capabilities are left out.
      */
     private class Directives {
-        private val stack = ArrayList<Boolean>()
-        val active get() = stack.all { it }
+        /** The open blocks, at most [MAX_DEPTH]; deeper ones are only counted in [beyond], and their lines left out. */
+        private val stack = BooleanArray(MAX_DEPTH)
+        private var depth = 0
+        private var beyond = 0
+        /** How many of the open blocks are false: a line counts only when none is. */
+        private var falseLevels = 0
+        val active get() = falseLevels == 0 && beyond == 0
 
         fun directive(line: String) {
             when {
-                line.startsWith("!#if") -> stack += eval(line.removePrefix("!#if").trim())
-                line.startsWith("!#else") -> if (stack.isNotEmpty()) stack[stack.lastIndex] = !stack.last()
-                line.startsWith("!#endif") -> if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+                line.startsWith("!#if") -> when {
+                    depth == MAX_DEPTH -> beyond++
+                    else -> {
+                        val v = eval(line.removePrefix("!#if").trim())
+                        stack[depth++] = v
+                        if (!v) falseLevels++
+                    }
+                }
+                line.startsWith("!#else") -> if (beyond == 0 && depth > 0) {
+                    val v = !stack[depth - 1]
+                    stack[depth - 1] = v
+                    if (v) falseLevels-- else falseLevels++
+                }
+                line.startsWith("!#endif") -> when {
+                    beyond > 0 -> beyond--
+                    depth > 0 -> if (!stack[--depth]) falseLevels--
+                }
             }
         }
 
@@ -198,6 +217,8 @@ class CompiledList(
 
         private companion object {
             val TRUE = setOf("env_chromium", "env_mobile")
+            /** uBlock's own lists nest two or three deep. */
+            const val MAX_DEPTH = 32
         }
     }
 }

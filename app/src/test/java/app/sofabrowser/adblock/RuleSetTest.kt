@@ -174,6 +174,43 @@ class RuleSetTest {
     }
 
     @Test
+    fun conditionsNestAndElseFlipsOnlyItsOwnLevel() {
+        val r = rules("""
+            !#if env_mobile
+            !#if env_firefox
+            ||a.test^
+            !#else
+            ||b.test^
+            !#endif
+            ||c.test^
+            !#else
+            ||d.test^
+            !#endif
+            ||e.test^
+        """)
+        assertFalse(r.blocks("https://a.test/"))
+        assertTrue(r.blocks("https://b.test/"))
+        assertTrue(r.blocks("https://c.test/"))
+        assertFalse(r.blocks("https://d.test/"))
+        assertTrue(r.blocks("https://e.test/"))
+    }
+
+    @Test(timeout = 10_000)
+    fun deepConditionsLeaveTheirLinesOutAndStayFast() {
+        val n = 200_000
+        val text = buildString {
+            repeat(n) { append("!#if env_mobile\n") }
+            append("||inside.test^\n!#else\n||else.test^\n")
+            repeat(n) { append("!#endif\n") }
+            append("||after.test^\n")
+        }
+        val r = RuleSet.Builder().apply { add(CompiledList.parse(text.reader().buffered())) }.build()
+        assertFalse(r.blocks("https://inside.test/"))
+        assertFalse(r.blocks("https://else.test/"))
+        assertTrue(r.blocks("https://after.test/"))
+    }
+
+    @Test
     fun aCompiledListReadsBackTheSame() {
         val list = compile("""
             ! Title: Test list
