@@ -421,12 +421,15 @@ class AdBlocker private constructor(private val context: Context) {
         return fresh
     }
 
-    /** What the cache must have been compiled from: the download (by its time), the APK (by version), or null for none. */
+    /**
+     * What the cache must have been compiled from: the download (by its time), the lists in the APK (by their CRC, so
+     * an update that keeps them reuses the cache), or null for none.
+     */
     private fun stamp(list: FilterList): Long? {
         val raw = rawFile(list)
         return when {
             raw.isFile -> raw.lastModified()
-            list.asset != null -> BuildConfig.VERSION_CODE.toLong()
+            list.asset != null -> BuildConfig.BUNDLED_LISTS_STAMP
             else -> null
         }
     }

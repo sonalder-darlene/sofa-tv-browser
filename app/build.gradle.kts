@@ -1,4 +1,6 @@
+import com.android.build.api.variant.BuildConfigField
 import java.util.Properties
+import java.util.zip.CRC32
 
 plugins {
     id("com.android.application")
@@ -131,11 +133,20 @@ val legalAssets = tasks.register<CopyLegalFiles>("legalAssets") {
     sources.from(rootProject.file("LICENSE"), rootProject.file("NOTICE.md"), rootProject.file("LICENSE-APACHE-2.0.txt"))
 }
 
+// The bundled filter lists' cache stamp (AdBlocker.stamp): a CRC of the two files, so an update that keeps them
+// doesn't make every TV compile them again. Negative, so it never equals a download's time or an older version code.
+fun assetBytes(name: String) = providers.fileContents(layout.projectDirectory.file("src/main/assets/$name")).asBytes
+val bundledListsStamp = assetBytes("blocklist-hosts.txt.gz").zip(assetBytes("blocklist-popups.txt.gz")) { a, b ->
+    -2L - CRC32().apply { update(a); update(b) }.value
+}
+
 androidComponents {
     onVariants { variant ->
         // Ships LICENSE, NOTICE.md and the Apache licence of the bundled ad-block engine: the APK carries its licences, and
         // About can show the first two.
         variant.sources.assets?.addGeneratedSourceDirectory(legalAssets, CopyLegalFiles::outputDir)
+        variant.buildConfigFields?.put("BUNDLED_LISTS_STAMP",
+            bundledListsStamp.map { BuildConfigField("long", "${it}L", "CRC of the bundled filter lists") })
     }
 }
 
