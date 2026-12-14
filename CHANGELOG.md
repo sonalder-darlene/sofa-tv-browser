@@ -78,6 +78,9 @@
   only if it keeps the type of the one you were asked about: "picture.jpg" can no longer arrive as "setup.apk".
   Invisible characters that turn text around are removed from file names, so a name can't show a false type.
 - Importing a bookmarks file made to be slow (thousands of unclosed tags) no longer keeps Sofa busy for good.
+- **Custom DNS is harder to misuse from other apps.** The small relay Sofa runs on the TV for Custom DNS no longer
+  reaches the TV's own network address, drops a connection that takes over 10 seconds to say where it goes, and
+  can no longer take Sofa down when the TV runs short of memory.
 - With Stronger ad blocking, a page at the bare address of a shared hosting domain (such as `wordpress.com` or
   `github.io`) could make the ad blocker fail on rules written for "every country domain of a site".
 
