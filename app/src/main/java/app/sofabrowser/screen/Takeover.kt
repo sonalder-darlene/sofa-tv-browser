@@ -27,7 +27,11 @@ class Takeover(private val s: Screen, private val video: VideoSession) {
     private val fullscreen get() = s.fullscreen
     private val inFullscreen get() = fullscreen.visibility == View.VISIBLE
 
-    val player: SofaPlayer by lazy { SofaPlayer(activity, events) }
+    private val playerLazy = lazy { SofaPlayer(activity, events) }
+    /** Built the first time Sofa Player is tried: a session that never uses it doesn't pay for its view and classes. */
+    val player: SofaPlayer by playerLazy
+    /** Sofa Player exists and holds a video. */
+    private val playerActive get() = playerLazy.isInitialized() && player.active
     /** Sofa Player shows and plays, instead of the page's video. */
     var on = false
         private set
@@ -73,7 +77,7 @@ class Takeover(private val s: Screen, private val video: VideoSession) {
 
     /** Fullscreen ends: the page's video carries on from where it was, also when Sofa paused it for a second try. */
     fun leaveFullscreen() {
-        if (player.active || pausedForDecoder) backToPage(play = if (on) player.playing else pausedForDecoder)
+        if (playerActive || pausedForDecoder) backToPage(play = if (on) player.playing else pausedForDecoder)
     }
 
     /**
@@ -81,7 +85,7 @@ class Takeover(private val s: Screen, private val video: VideoSession) {
      * page's video holds the place, and Sofa Player may take over again once it plays.
      */
     fun stop() {
-        if (!player.active && !pausedForDecoder) return
+        if (!playerActive && !pausedForDecoder) return
         backToPage(play = false)
         // backToPage woke the page, which onPause, or a closed picture-in-picture, had just put to rest.
         s.web?.onPause()
@@ -89,7 +93,7 @@ class Takeover(private val s: Screen, private val video: VideoSession) {
         tries = 0
     }
 
-    fun release() = player.release()
+    fun release() { if (playerLazy.isInitialized()) player.release() }
 
     /** Private browsing ended or began: its picks in Sofa Player are forgotten. */
     fun forgetPrivateChoices() {

@@ -94,6 +94,7 @@
   data Sofa never reads is left out.
 - The scripts Sofa adds to every page and frame (video controls, in-page ad blocking, downloads) are sent without
   their comments and indentation: about 28 % less text for the TV to read in each frame.
+- Sofa Player is set up only the first time it plays: leaving or closing Sofa no longer builds it for nothing.
 
 ## 1.3.2 (2026-12-07)
 
