@@ -54,6 +54,12 @@
   within days.
 - **Drugs** now says plainly that its list is no longer maintained: its authors stopped updating it in 2026.
 
+**Fixes**
+
+- **Ad blocking can no longer freeze a page.** With Stronger ad blocking or a list of your own, some rules made Sofa
+  search forever on addresses where a listed name runs on into a longer one (`ads.example.com.au` against
+  `ads.example.com`): the page stopped loading, and a pop-up rule of that kind could freeze Sofa.
+
 ## 1.3.2 (2026-12-07)
 
 **Scrolling**

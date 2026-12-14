@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 // Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: RequestUrl instead of android.net.Uri, no modify filters.
-// Also: no out-of-bounds read on an address that is only "scheme://".
+// Also: no out-of-bounds read on an address that is only "scheme://"; a "||host^" rule moves on to the next label
+// when "^" meets a non-separator (it used to retry the same place forever); check() gives up after a bounded number
+// of rounds.
 
 package jp.hazuki.yuzubrowser.adblock.filter.unified
 
@@ -56,7 +58,11 @@ class PatternMatchFilter(
             while (i < max && url[i] == '/') i++
         }
 
+        // Every round moves i or pPtr forward, so a match needs at most about max + pattern.length rounds. The limit
+        // ends a round that would not move, with "no match".
+        var rounds = 2 * (max + pattern.length) + 8
         loop@ while (i < max) {
+            if (--rounds < 0) return false
             if (!isFirst) {
                 i = when (pattern[pPtr]) {
                     '|' -> {
@@ -115,7 +121,15 @@ class PatternMatchFilter(
                             i = j
                             continue@loop
                         }
-                        '^' -> if (!nu.checkSeparator()) continue@loop
+                        '^' -> if (!nu.checkSeparator()) {
+                            if (isFirst) {
+                                // The host doesn't end here: try again from the next label, as below.
+                                val next = url.nextPoint(i)
+                                if (next < 0) return false
+                                i = next + 1
+                            }
+                            continue@loop
+                        }
                         else -> if (!ignoreCase || nu.uppercaseChar() != np.uppercaseChar()) {
                             if (isStartWith) {
                                 val next = url.nextPoint(i)

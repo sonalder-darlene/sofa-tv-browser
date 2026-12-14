@@ -13,7 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: plain JUnit instead of AssertJ.
+// Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: plain JUnit instead of AssertJ; tests for
+// "||host^" rules on addresses whose host goes on past the rule's name, and for the round limit.
 
 package jp.hazuki.yuzubrowser.adblock.filter.unified
 
@@ -92,5 +93,41 @@ class PatternMatchFilterTest {
         /** real pattern test */
         val realJandan = PatternMatchFilter("||jandan.net^*/moyu.png", ContentRequest.TYPE_ALL, false, null, -1)
         assertEquals(false, realJandan.check("https://i.jandan.net/"))
+    }
+
+    private fun rule(filter: String) = PatternMatchFilter(filter, ContentRequest.TYPE_ALL, false, null, -1)
+
+    @Test(timeout = 5_000)
+    fun hostFollowedByNonSeparatorMovesOn() {
+        val doubleclick = rule("||doubleclick.net^*/ad/")
+        assertEquals(false, doubleclick.check("https://doubleclick.net.example.com/x"))
+        assertEquals(false, doubleclick.check("https://doubleclick.net.example.com/ad/"))
+        assertEquals(true, doubleclick.check("https://doubleclick.net/x/ad/y"))
+        assertEquals(true, doubleclick.check("https://ads.doubleclick.net/x/ad/y"))
+
+        val suffix = rule("||example.com^foo")
+        assertEquals(false, suffix.check("https://example.comx/"))
+        assertEquals(true, suffix.check("https://example.com/foo"))
+        assertEquals(true, suffix.check("https://www.example.com/foo"))
+
+        val banner = rule("||ads.example^*banner")
+        assertEquals(false, banner.check("https://www.ads.example.org/banner"))
+        assertEquals(true, banner.check("https://www.ads.example/banner"))
+    }
+
+    @Test(timeout = 5_000)
+    fun countryDomainUnderAListedName() {
+        val r = rule("||foo.com^*/ads/")
+        assertEquals(false, r.check("https://foo.com.au/ads/x"))
+        assertEquals(false, r.check("https://www.foo.com.au/ads/x"))
+        assertEquals(true, r.check("https://cdn.foo.com/x/ads/y"))
+        assertEquals(true, r.check("https://foo.com:8443/ads/"))
+    }
+
+    @Test(timeout = 5_000)
+    fun roundThatCannotMoveEnds() {
+        // A "|" in the middle of a pattern searches the same place again after a mismatch.
+        assertEquals(false, rule("*|b").check("x|c"))
+        assertEquals(false, rule("*|b").check("https://a.example/" + "x|".repeat(5_000)))
     }
 }
