@@ -74,6 +74,9 @@
 - **Site icons follow your history settings.** With "Clear browsing data on exit" or "Keep history: never", the
   icons of sites you visited no longer stay behind as a list of them: Sofa keeps only those of your tiles,
   bookmarks and custom search engine.
+- **A download keeps the type you agreed to.** When a site's server names the file itself, Sofa takes that name
+  only if it keeps the type of the one you were asked about: "picture.jpg" can no longer arrive as "setup.apk".
+  Invisible characters that turn text around are removed from file names, so a name can't show a false type.
 - With Stronger ad blocking, a page at the bare address of a shared hosting domain (such as `wordpress.com` or
   `github.io`) could make the ad blocker fail on rules written for "every country domain of a site".
 

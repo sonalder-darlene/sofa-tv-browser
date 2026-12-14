@@ -38,7 +38,10 @@ object Http {
      */
     fun safeFileName(name: String?, fallback: String = "download"): String {
         var n = (name ?: "").substringAfterLast('/').substringAfterLast('\\')
-        n = n.filter { it >= ' ' && it != '\u007f' && it !in "<>:\"|?*" }.trim().trimStart('.').trim()
+        // Format characters (Cf) go too: "evil" + U+202E (right-to-left override) + "gpj.apk" would show as
+        // "evilkpa.jpg".
+        n = n.filter { it >= ' ' && it != '\u007f' && it !in "<>:\"|?*" && Character.getType(it) != Character.FORMAT.toInt() }
+            .trim().trimStart('.').trim()
         if (n.isEmpty()) n = fallback
         if (n.length > 120) {
             val ext = n.substringAfterLast('.', "").take(12)
@@ -46,6 +49,21 @@ object Http {
         }
         return n
     }
+
+    /**
+     * The name a download is saved under once the server answered with [server] (its Content-Disposition name): the
+     * server's when it keeps the type of the name the user [confirmed], or when that name had no real type (none, or
+     * ".bin"); otherwise the confirmed one, so "picture.jpg" can't arrive as "setup.apk".
+     */
+    fun nameAfterServer(confirmed: String, server: String?): String {
+        val s = server?.let { safeFileName(it) } ?: return confirmed
+        val agreed = extensionOf(confirmed)
+        return if (agreed == null || agreed == "bin" || agreed == extensionOf(s)) s else confirmed
+    }
+
+    /** The extension of a file name in lower case, or null. */
+    fun extensionOf(name: String): String? =
+        name.substringAfterLast('.', "").lowercase().takeIf { it.isNotEmpty() && it.length <= 12 && it != name.lowercase() }
 
     fun formatBytes(bytes: Long): String {
         if (bytes < 1024) return "$bytes B"

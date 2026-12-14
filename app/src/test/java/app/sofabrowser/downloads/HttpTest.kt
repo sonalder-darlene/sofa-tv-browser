@@ -59,4 +59,32 @@ class HttpTest {
         assertFalse(Http.isRetryable(404))
         assertFalse(Http.isRetryable(403))
     }
+
+    @Test
+    fun formatCharactersLeaveFileNames() {
+        assertEquals("evilgpj.apk", Http.safeFileName("evil\u202egpj.apk"))
+        assertEquals("ab.txt", Http.safeFileName("a\u200bb\u2066.txt"))
+        assertEquals("film été.mp4", Http.safeFileName("film été.mp4"))
+    }
+
+    @Test
+    fun theServerMayNameADownloadButNotChangeItsType() {
+        assertEquals("holiday-2026.JPG", Http.nameAfterServer("picture.jpg", "holiday-2026.JPG"))
+        assertEquals("picture.jpg", Http.nameAfterServer("picture.jpg", "setup.apk"))
+        assertEquals("picture.jpg", Http.nameAfterServer("picture.jpg", "setup"))
+        assertEquals("picture.jpg", Http.nameAfterServer("picture.jpg", null))
+        // A name guessed without a type takes the server's.
+        assertEquals("movie.mp4", Http.nameAfterServer("download", "movie.mp4"))
+        assertEquals("movie.mp4", Http.nameAfterServer("download.bin", "movie.mp4"))
+        // The server's name is made safe like any other.
+        assertEquals("passwd.jpg", Http.nameAfterServer("photo.jpg", "../../passwd.jpg"))
+    }
+
+    @Test
+    fun extensions() {
+        assertEquals("jpg", Http.extensionOf("a.JPG"))
+        assertEquals(null, Http.extensionOf("README"))
+        assertEquals(null, Http.extensionOf("archive."))
+        assertEquals("gz", Http.extensionOf("a.tar.gz"))
+    }
 }
