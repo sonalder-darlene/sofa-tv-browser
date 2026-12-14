@@ -729,8 +729,14 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
     }
 
     private fun iconed(tab: Tab, url: String, icon: Bitmap) {
-        if (!tab.private) Favicons.get(this).save(url, icon)
+        if (tab.private) return
+        val icons = Favicons.get(this)
+        // Without history, only the icons Sofa shows elsewhere are kept: the cache would list the sites visited.
+        if (recordsHistory(tab) || icons.sameIcon(url, iconSites())) icons.save(url, icon)
     }
+
+    /** Sites whose icons show without history: the start page's tiles, bookmarks and a custom search engine. */
+    private fun iconSites(): List<String> = db.tiles().map { it.url } + db.bookmarkUrls() + prefs.customSearchTemplate
 
     override fun onEnterFullscreen(view: View, callback: WebChromeClient.CustomViewCallback) = video.enter(view, callback)
     override fun onExitFullscreen() = video.exit()
@@ -900,6 +906,7 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
         if (isFinishing) {
             StreamCopyProvider.clear(this)
             if (prefs.clearOnExit) { prefs.tabs = ""; db.clearHistory(); resumeStore(this).clear() }
+            if (prefs.clearOnExit || !HistoryRetention.records(prefs.historyDays)) Favicons.get(this).keepOnly(iconSites())
             forgetPrivateAllows()
             prefs.privateMode = false
         }

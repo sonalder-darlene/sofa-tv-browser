@@ -115,6 +115,9 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
         Folder(it.getLong(0), if (it.isNull(1)) null else it.getLong(1), it.getString(2), it.getLong(3))
     })
 
+    /** The address of every bookmark, in every folder. */
+    fun bookmarkUrls(): List<String> = query("SELECT url FROM bookmarks") { it.getString(0) }
+
     fun isBookmarked(url: String): Boolean =
         readableDatabase.rawQuery("SELECT 1 FROM bookmarks WHERE url = ?", arrayOf(url)).use { it.moveToFirst() }
 
