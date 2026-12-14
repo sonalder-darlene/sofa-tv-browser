@@ -16,7 +16,13 @@ import kotlin.concurrent.thread
 class PlainDnsClientTest {
 
     private val loopback = InetAddress.getByName("127.0.0.1")
-    private val udp = DatagramSocket(0, loopback)
+    /**
+     * The UDP server, on a port number whose TCP side is free too: the TCP tests listen on the same number, as a DNS
+     * server does, and another test run at the same time may hold it otherwise.
+     */
+    private val udp: DatagramSocket = generateSequence { DatagramSocket(0, loopback) }.first { u ->
+        runCatching { ServerSocket(u.localPort, 1, loopback).close() }.isSuccess.also { free -> if (!free) u.close() }
+    }
     private val received = mutableListOf<ByteArray>()
 
     @After
