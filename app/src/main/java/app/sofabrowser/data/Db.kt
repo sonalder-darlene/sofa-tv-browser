@@ -172,6 +172,9 @@ class Db private constructor(context: Context) : SQLiteOpenHelper(context, "sofa
 
     fun folderTree(): FolderTree = FolderTree(folderRows(readableDatabase))
 
+    /** The address of every bookmark, in every folder. */
+    fun bookmarkUrls(): List<String> = query("SELECT url FROM bookmarks") { it.getString(0) }
+
     fun isBookmarked(url: String): Boolean =
         readableDatabase.rawQuery("SELECT 1 FROM bookmarks WHERE url = ?", arrayOf(url)).use { it.moveToFirst() }
 

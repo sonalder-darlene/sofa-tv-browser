@@ -53,6 +53,19 @@ class Favicons private constructor(private val context: Context) {
         dir.listFiles()?.forEach { it.delete() }
     }
 
+    /** Deletes every icon but those of the sites at [urls]: no list of visited sites stays behind. */
+    fun keepOnly(urls: Collection<String>) {
+        val keep = urls.mapNotNullTo(HashSet()) { key(it)?.let { k -> "$k.png" } }
+        memory.evictAll()
+        dir.listFiles()?.forEach { if (it.name !in keep) it.delete() }
+    }
+
+    /** Whether [pageUrl] is on the same site as one of [urls], by the icon each would use. */
+    fun sameIcon(pageUrl: String, urls: Collection<String>): Boolean {
+        val key = key(pageUrl) ?: return false
+        return urls.any { key(it) == key }
+    }
+
     private fun letterTile(url: String, title: String, size: Int): Bitmap {
         val host = key(url) ?: url
         val letter = (title.firstOrNull { it.isLetterOrDigit() } ?: host.firstOrNull() ?: '?').uppercaseChar()
