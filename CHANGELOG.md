@@ -71,6 +71,8 @@
   time since the TV started. After the TV restarts, a pause that was still running starts again from the
   beginning. Back pressed right after a correct PIN no longer leaves Settings blank, and the PIN is checked
   without holding up the screen.
+- With Stronger ad blocking, a page at the bare address of a shared hosting domain (such as `wordpress.com` or
+  `github.io`) could make the ad blocker fail on rules written for "every country domain of a site".
 
 ## 1.3.2 (2026-12-07)
 
