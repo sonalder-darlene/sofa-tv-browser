@@ -145,12 +145,13 @@ class AdBlocker private constructor(private val context: Context) {
         if (request.isForMainFrame) return null
         val url = request.url.toString()
         if (!url.startsWith("http") && !url.startsWith("ws")) return null
-        if (pageHost != null && Allowlist.contains(context, pageHost)) return null
         val set = rules
         if (pageUrl != null && !pageAllowed(set, pageUrl)) return null
         val target = RequestUrl(url)
         val headers = request.requestHeaders
         if (!set.blocks(target, getContentType(target, false, headers), pageHost)) return null
+        // Sites where ad blocking is off: asked only for a request that would be blocked, most aren't.
+        if (pageHost != null && Allowlist.contains(context, pageHost)) return null
         blocked.incrementAndGet()
         val accept = headers.entries.firstOrNull { it.key.equals("Accept", ignoreCase = true) }?.value
         return when (BlockedResponse.kind(url, accept)) {

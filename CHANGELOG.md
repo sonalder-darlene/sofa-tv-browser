@@ -95,6 +95,10 @@
 - The scripts Sofa adds to every page and frame (video controls, in-page ad blocking, downloads) are sent without
   their comments and indentation: about 28 % less text for the TV to read in each frame.
 - Sofa Player is set up only the first time it plays: leaving or closing Sofa no longer builds it for nothing.
+- Less work while you browse and watch: the video bar no longer redraws itself twice a second while hidden, the
+  Downloads screen redraws only the downloads that changed, the Home screen's Downloads button no longer changes
+  four times a second during a download, and pictures and scripts no longer go through the video finder's and
+  the allowed sites' checks on every page.
 
 ## 1.3.2 (2026-12-07)
 

@@ -48,33 +48,33 @@ class StreamResolverTest {
     @Test
     fun theMasterSurvivesManyVariantFetches() {
         val sniffer = StreamSniffer()
-        sniffer.request("https://cdn.test/master.m3u8", listed = false)
-        for (i in 1..30) sniffer.request("https://cdn.test/level$i.m3u8", listed = false)
+        sniffer.request("https://cdn.test/master.m3u8", listed = { false })
+        for (i in 1..30) sniffer.request("https://cdn.test/level$i.m3u8", listed = { false })
         assertEquals("https://cdn.test/master.m3u8", resolved(sniffer))
     }
 
     @Test
     fun aNewerMasterWins() {
         val sniffer = StreamSniffer()
-        sniffer.request("https://cdn.test/a/master.m3u8", listed = false)
-        for (i in 1..20) sniffer.request("https://cdn.test/a/level$i.m3u8", listed = false)
-        sniffer.request("https://cdn.test/b/master.m3u8", listed = false)
-        for (i in 1..4) sniffer.request("https://cdn.test/b/level$i.m3u8", listed = false)
+        sniffer.request("https://cdn.test/a/master.m3u8", listed = { false })
+        for (i in 1..20) sniffer.request("https://cdn.test/a/level$i.m3u8", listed = { false })
+        sniffer.request("https://cdn.test/b/master.m3u8", listed = { false })
+        for (i in 1..4) sniffer.request("https://cdn.test/b/level$i.m3u8", listed = { false })
         assertEquals("https://cdn.test/b/master.m3u8", resolved(sniffer))
     }
 
     @Test
     fun aLivePlaylistFetchedAgainAndAgainDoesNotPushTheMasterOut() {
         val sniffer = StreamSniffer()
-        sniffer.request("https://cdn.test/master.m3u8", listed = false)
-        for (round in 1..50) for (level in 1..3) sniffer.request("https://cdn.test/live/$level.m3u8?r=$round", listed = false)
+        sniffer.request("https://cdn.test/master.m3u8", listed = { false })
+        for (round in 1..50) for (level in 1..3) sniffer.request("https://cdn.test/live/$level.m3u8?r=$round", listed = { false })
         assertEquals("https://cdn.test/master.m3u8", resolved(sniffer))
     }
 
     @Test
     fun theReadsStayFew() {
         val sniffer = StreamSniffer()
-        for (i in 1..100) sniffer.request("https://cdn.test/level$i.m3u8", listed = false)
+        for (i in 1..100) sniffer.request("https://cdn.test/level$i.m3u8", listed = { false })
         val urls = read(sniffer)
         assertEquals(15, urls.size)
         assertEquals("https://cdn.test/level100.m3u8", urls.first())
@@ -85,8 +85,8 @@ class StreamResolverTest {
     fun theMasterIsReadWhenNothingWasPushedOutYet() {
         // hls.js with ten levels: the master and ten level playlists, all still among the twelve kept.
         val sniffer = StreamSniffer()
-        sniffer.request("https://cdn.test/master.m3u8", listed = false)
-        for (i in 1..10) sniffer.request("https://cdn.test/level$i.m3u8", listed = false)
+        sniffer.request("https://cdn.test/master.m3u8", listed = { false })
+        for (i in 1..10) sniffer.request("https://cdn.test/level$i.m3u8", listed = { false })
         assertEquals(true, "https://cdn.test/master.m3u8" in read(sniffer))
         assertEquals("https://cdn.test/master.m3u8", resolved(sniffer))
     }
@@ -94,10 +94,10 @@ class StreamResolverTest {
     fun theMasterStaysWithinReachWhenFetchedAgain() {
         // The master fetched again (so no longer the oldest), then more level playlists: it is still read.
         val sniffer = StreamSniffer()
-        sniffer.request("https://cdn.test/master.m3u8", listed = false)
-        for (i in 1..6) sniffer.request("https://cdn.test/level$i.m3u8", listed = false)
-        sniffer.request("https://cdn.test/master.m3u8", listed = false)
-        for (i in 7..12) sniffer.request("https://cdn.test/level$i.m3u8", listed = false)
+        sniffer.request("https://cdn.test/master.m3u8", listed = { false })
+        for (i in 1..6) sniffer.request("https://cdn.test/level$i.m3u8", listed = { false })
+        sniffer.request("https://cdn.test/master.m3u8", listed = { false })
+        for (i in 7..12) sniffer.request("https://cdn.test/level$i.m3u8", listed = { false })
         assertEquals(true, "https://cdn.test/master.m3u8" in read(sniffer))
         assertEquals("https://cdn.test/master.m3u8", resolved(sniffer))
     }
@@ -106,10 +106,10 @@ class StreamResolverTest {
     fun aNewerMasterWinsAfterManyOfItsOwnLevels() {
         // A new video on the same page, whose player then switched levels eight times.
         val sniffer = StreamSniffer()
-        sniffer.request("https://cdn.test/a/master.m3u8", listed = false)
-        for (i in 1..3) sniffer.request("https://cdn.test/a/level$i.m3u8", listed = false)
-        sniffer.request("https://cdn.test/b/master.m3u8", listed = false)
-        for (i in 1..8) sniffer.request("https://cdn.test/b/level$i.m3u8", listed = false)
+        sniffer.request("https://cdn.test/a/master.m3u8", listed = { false })
+        for (i in 1..3) sniffer.request("https://cdn.test/a/level$i.m3u8", listed = { false })
+        sniffer.request("https://cdn.test/b/master.m3u8", listed = { false })
+        for (i in 1..8) sniffer.request("https://cdn.test/b/level$i.m3u8", listed = { false })
         assertEquals("https://cdn.test/b/master.m3u8", resolved(sniffer))
     }
 
