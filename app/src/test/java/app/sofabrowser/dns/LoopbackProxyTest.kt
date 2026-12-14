@@ -1,6 +1,7 @@
 package app.sofabrowser.dns
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,6 +40,34 @@ class LoopbackProxyTest {
         val r = LoopbackProxy.parse("GET http://example.com HTTP/1.0\r\n\r\n")!!
         assertEquals(80, r.port)
         assertEquals("GET / HTTP/1.0\r\nHost: example.com\r\nConnection: close\r\n\r\n", String(r.forwardHead, Charsets.ISO_8859_1))
+    }
+
+    @Test
+    fun onlyTheRightBasicCredentialsAreTaken() {
+        val token = java.util.Base64.getEncoder().encodeToString("sofa:s3cret".toByteArray())
+        fun head(vararg lines: String) = "CONNECT example.com:443 HTTP/1.1\r\n" + lines.joinToString("") { "$it\r\n" } + "\r\n"
+        assertTrue(LoopbackProxy.authorized(head("Host: example.com:443", "Proxy-Authorization: Basic $token"), token))
+        assertTrue(LoopbackProxy.authorized(head("proxy-authorization:   basic $token  "), token))
+        assertFalse(LoopbackProxy.authorized(head(), token))
+        assertFalse(LoopbackProxy.authorized(head("Proxy-Authorization: Basic ${token}x"), token))
+        assertFalse(LoopbackProxy.authorized(head("Proxy-Authorization: Bearer $token"), token))
+        assertFalse(LoopbackProxy.authorized(head("Authorization: Basic $token"), token))
+        // Never on the request line.
+        assertFalse(LoopbackProxy.authorized("Proxy-Authorization: Basic $token\r\n\r\n", token))
+    }
+
+    @Test
+    fun addressesOnTheDeviceItselfAreKnown() {
+        listOf("localhost", "LOCALHOST.", "app.localhost", "127.0.0.1", "127.1.2.3", "0.0.0.0", "[::1]", "::1",
+            "[::ffff:127.0.0.1]", "[::]").forEach { assertTrue(it, LoopbackProxy.isLoopbackHost(it)) }
+        listOf(null, "", "example.com", "127.example.com", "localhost.example.com", "192.168.1.1", "10.0.0.1",
+            "[2001:db8::1]").forEach { assertFalse("$it", LoopbackProxy.isLoopbackHost(it)) }
+    }
+
+    @Test
+    fun theCredentialsAreNotPassedOnToTheSite() {
+        val r = LoopbackProxy.parse("GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\nProxy-Authorization: Basic abc\r\n\r\n")!!
+        assertFalse(String(r.forwardHead, Charsets.ISO_8859_1).contains("abc"))
     }
 
     @Test
@@ -235,6 +264,34 @@ class LoopbackProxyServerTest {
                 assertTrue(closed)
                 assertTrue((System.nanoTime() - started) / 1_000_000 < 5_000)
             }
+        } finally {
+            proxy.close()
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun withoutTheSecretNothingIsLookedUpAndWithItTheTunnelOpens() {
+        val token = java.util.Base64.getEncoder().encodeToString("sofa:s3cret".toByteArray())
+        val looked = java.util.concurrent.atomic.AtomicInteger()
+        val proxy = LoopbackProxy({ looked.incrementAndGet(); emptyList() }, credentials = token).apply { start() }
+        try {
+            fun ask(vararg headers: String): String = Socket(InetAddress.getLoopbackAddress(), proxy.port).use { s ->
+                s.soTimeout = 5_000
+                s.getOutputStream().apply {
+                    write(("CONNECT tv.example:443 HTTP/1.1\r\n" + headers.joinToString("") { "$it\r\n" } + "\r\n").toByteArray())
+                    flush()
+                }
+                s.getInputStream().bufferedReader(Charsets.ISO_8859_1).readText()
+            }
+            val refused = ask()
+            assertTrue(refused, refused.startsWith("HTTP/1.1 407 "))
+            assertTrue(refused, refused.contains("Proxy-Authenticate: Basic realm=\"${LoopbackProxy.REALM}\"\r\n"))
+            assertTrue(ask("Proxy-Authorization: Basic d3Jvbmc6d3Jvbmc=").startsWith("HTTP/1.1 407 "))
+            assertEquals(0, looked.get())
+            // With the secret, the proxy goes on to look the host up (here it finds no address).
+            val passed = ask("Proxy-Authorization: Basic $token")
+            assertTrue(passed, passed.startsWith(LoopbackProxy.REFUSED))
+            assertEquals(1, looked.get())
         } finally {
             proxy.close()
         }

@@ -26,7 +26,8 @@
 - Importing a bookmarks file made to be slow (thousands of unclosed tags) no longer keeps Sofa busy for good.
 - **Custom DNS is harder to misuse from other apps.** The small relay Sofa runs on the TV for Custom DNS no longer
   reaches the TV's own network address, drops a connection that takes over 10 seconds to say where it goes, and
-  can no longer take Sofa down when the TV runs short of memory.
+  can no longer take Sofa down when the TV runs short of memory. It now also asks for a password that Sofa makes
+  anew each time it starts, so other apps on the TV can't send their traffic through it.
 - With Stronger ad blocking, a page at the bare address of a shared hosting domain (such as `wordpress.com` or
   `github.io`) could make the ad blocker fail on rules written for "every country domain of a site".
 

@@ -24,12 +24,16 @@ import java.util.concurrent.TimeUnit
  * HTTPS goes through as a `CONNECT` tunnel, so TLS stays end to end between the page and the site; plain HTTP is
  * forwarded one request per connection. Nothing is logged, cached or changed beyond the proxy headers.
  *
- * Only loopback can connect (the socket is bound there), which other apps on the device can do too. The proxy never
- * connects to loopback, to an any-local address or to one of the device's own addresses, so it can't reach services
- * on the device or loop into itself. A client must send its whole request head within [headDeadlineMs].
+ * Only loopback can connect (the socket is bound there), which other apps on the device can do too. So with
+ * [credentials] (Base64 of `user:secret`, new for each run of Sofa) a request must carry them in
+ * `Proxy-Authorization: Basic`; without them it gets `407` and nothing is looked up or connected. Another app then
+ * can't send its traffic out as Sofa's, past a firewall or a VPN that leaves Sofa out. The proxy never connects to
+ * loopback, to an any-local address or to one of the device's own addresses, so it can't reach services on the
+ * device or loop into itself. A client must send its whole request head within [headDeadlineMs].
  */
 class LoopbackProxy(
     @Volatile var resolve: (String) -> List<InetAddress>,
+    private val credentials: String? = null,
     private val headDeadlineMs: Long = HEAD_DEADLINE_MS,
 ) {
 
@@ -69,6 +73,7 @@ class LoopbackProxy(
             val out = client.getOutputStream()
             val deadline = watchdog.schedule({ closeQuietly(client) }, headDeadlineMs, TimeUnit.MILLISECONDS)
             val head = try { readHead(input) } finally { deadline.cancel(false) } ?: return
+            if (credentials != null && !authorized(head, credentials)) return challenge(out)
             val request = parse(head) ?: return reply(out, 400, "Bad Request")
             upstream = try { connect(request.host, request.port) } catch (e: IOException) {
                 return refuse(out, if (e is UnknownHostException) "no address for ${request.host}" else "can't reach ${request.host}")
@@ -133,6 +138,15 @@ class LoopbackProxy(
     private fun refuse(out: OutputStream, why: String) {
         runCatching {
             out.write("$REFUSED$why\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+            out.flush()
+        }
+    }
+
+    /** Asks for the credentials; the client sends its request again with them, on a new connection. */
+    private fun challenge(out: OutputStream) {
+        runCatching {
+            out.write(("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"$REALM\"\r\n" +
+                "Content-Length: 0\r\nConnection: close\r\nProxy-Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
             out.flush()
         }
     }
@@ -235,6 +249,32 @@ class LoopbackProxy(
         internal const val REFUSED = "Custom DNS: "
 
         private val DROPPED = setOf("proxy-connection", "proxy-authorization", "connection", "keep-alive")
+
+        /** The realm the proxy names when it asks for credentials; WebView passes it to Sofa with the request. */
+        const val REALM = "Sofa Custom DNS"
+        /** The user name sent with the per-run secret. */
+        const val USER = "sofa"
+
+        /** Whether [host] (as a URL has it) names the device itself: `localhost`, 127.x.x.x, 0.0.0.0 or `::1`. */
+        fun isLoopbackHost(host: String?): Boolean {
+            val h = host?.lowercase()?.removePrefix("[")?.removeSuffix("]")?.removeSuffix(".") ?: return false
+            return h == "localhost" || h.endsWith(".localhost") || LOOPBACK_V4.matches(h.removePrefix("::ffff:")) ||
+                h == "0.0.0.0" || h == "::" || h == "::1" || h == "0:0:0:0:0:0:0:1"
+        }
+
+        private val LOOPBACK_V4 = Regex("127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}")
+
+        /** Whether [head] carries `Proxy-Authorization: Basic` with exactly [credentials], compared in constant time. */
+        internal fun authorized(head: String, credentials: String): Boolean {
+            val expected = credentials.toByteArray(Charsets.US_ASCII)
+            return head.split("\r\n", "\n").drop(1).any { line ->
+                if (!line.substringBefore(':').trim().equals("proxy-authorization", ignoreCase = true)) return@any false
+                val value = line.substringAfter(':').trim()
+                val scheme = value.substringBefore(' ')
+                scheme.equals("Basic", ignoreCase = true) &&
+                    java.security.MessageDigest.isEqual(value.substringAfter(' ').trim().toByteArray(Charsets.ISO_8859_1), expected)
+            }
+        }
 
         /** The request head up to the blank line, as ISO-8859-1 text; null if the client left or sent too much. */
         internal fun readHead(input: InputStream): String? {
