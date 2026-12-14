@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 // Modified for Sofa TV Browser (2026), from Fulguris commit 66d56d45: RequestUrl instead of android.net.Uri, no modify filters.
+// Also: a rule sees at most the first MAX_INPUT characters of an address and gives up, with no match, after
+// MAX_READS reads of it, so a rule that backtracks without end can't hold a network thread.
 
 package jp.hazuki.yuzubrowser.adblock.filter.unified
 
@@ -32,9 +34,36 @@ class RegexFilter(
         get() = FILTER_TYPE_JVM_REGEX
 
     override fun check(url: RequestUrl): Boolean {
-        return regex.containsMatchIn(url.full)
+        val full = url.full
+        val input = Bounded(if (full.length > MAX_INPUT) full.substring(0, MAX_INPUT) else full)
+        return try {
+            regex.containsMatchIn(input)
+        } catch (_: TooLong) {
+            false
+        }
     }
 
     override val isRegex: Boolean
         get() = true
+
+    /** The address as the regex reads it, one character at a time, counting the reads. */
+    private class Bounded(private val s: String, private var reads: Int = MAX_READS) : CharSequence {
+        override val length get() = s.length
+        override fun get(index: Int): Char {
+            if (--reads < 0) throw TooLong
+            return s[index]
+        }
+        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = s.subSequence(startIndex, endIndex)
+        override fun toString() = s
+    }
+
+    private object TooLong : RuntimeException() {
+        private fun readResolve(): Any = TooLong
+        override fun fillInStackTrace(): Throwable = this
+    }
+
+    companion object {
+        const val MAX_INPUT = 2048
+        const val MAX_READS = 1_000_000
+    }
 }

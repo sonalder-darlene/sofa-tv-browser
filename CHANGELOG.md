@@ -64,6 +64,9 @@
   send the whole tab to it. A window a page opens loads only web pages, and "Allow once" offers only those.
 - **With "D-pad keys" on a page, OK counts as your press again.** Sofa didn't notice it, so after a link that
   opened a window, the next window or button to another site could be blocked as a pop-up.
+- A filter list can no longer stall Sofa with a rule written as a regular expression that never finishes, or with
+  conditions (`!#if`) nested without end. A regular-expression rule now reads at most the first 2,048 characters
+  of an address.
 
 ## 1.3.2 (2026-12-07)
 
