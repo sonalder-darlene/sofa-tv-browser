@@ -65,6 +65,11 @@ class AdBlocker private constructor(private val context: Context) {
 
     private val blocked = AtomicInteger()
 
+    /** Debug builds: what was logged since the page started, so each request is logged once per page. */
+    private val logged = ConcurrentHashMap.newKeySet<String>()
+    /** Debug builds: the blocked domains of each enabled ad-blocking list, by list id, to name the list in logs. */
+    @Volatile private var debugDomains: List<Pair<String, DomainBlocklist>> = emptyList()
+
     /** Requests, pop-ups and redirects blocked since the current page started. */
     val blockedCount: Int get() = blocked.get()
 
@@ -149,9 +154,17 @@ class AdBlocker private constructor(private val context: Context) {
         if (pageUrl != null && !pageAllowed(set, pageUrl)) return null
         val target = RequestUrl(url)
         val headers = request.requestHeaders
-        if (!set.blocks(target, getContentType(target, false, headers), pageHost)) return null
+        val type = getContentType(target, false, headers)
+        if (!set.blocks(target, type, pageHost)) {
+            if (BuildConfig.DEBUG) logVerdict(set, target, type, pageHost)
+            return null
+        }
         // Sites where ad blocking is off: asked only for a request that would be blocked, most aren't.
-        if (pageHost != null && Allowlist.contains(context, pageHost)) return null
+        if (pageHost != null && Allowlist.contains(context, pageHost)) {
+            if (BuildConfig.DEBUG) logOnce("let through: ${RequestLog.where(target)} type=${RequestLog.kind(type)} by=ad blocking off for $pageHost")
+            return null
+        }
+        if (BuildConfig.DEBUG) logVerdict(set, target, type, pageHost)
         blocked.incrementAndGet()
         val accept = headers.entries.firstOrNull { it.key.equals("Accept", ignoreCase = true) }?.value
         return when (BlockedResponse.kind(url, accept)) {
@@ -164,13 +177,33 @@ class AdBlocker private constructor(private val context: Context) {
 
     private fun pageAllowed(set: RuleSet, pageUrl: String): Boolean {
         page?.let { (u, allowed) -> if (u == pageUrl) return allowed }
-        return set.pageAllowed(RequestUrl(pageUrl)).also { page = pageUrl to it }
+        return set.pageAllowed(RequestUrl(pageUrl)).also {
+            page = pageUrl to it
+            if (BuildConfig.DEBUG && !it) logOnce("let through: every request of ${RequestLog.where(RequestUrl(pageUrl))} by=a \$document exception")
+        }
+    }
+
+    /**
+     * Debug builds: logs what the rules decided on a request, if any rule matched, once per page: host and path only
+     * ([RequestLog]), and for a blocked domain the lists that have it.
+     */
+    private fun logVerdict(set: RuleSet, target: RequestUrl, type: Int, pageHost: String?) {
+        val verdict = set.explain(target, type, pageHost) ?: return
+        val lists = if (verdict.rule == RuleSet.DOMAIN) target.host?.let { h -> debugDomains.filter { it.second.isBlocked(h) }.map { it.first } } else null
+        logOnce(RequestLog.line(verdict, target, type, lists))
+    }
+
+    private fun logOnce(line: String) {
+        if (logged.size < MAX_LOGGED && logged.add(line)) Log.d("SofaAdblock", line)
     }
 
     private fun ok(mime: String, body: ByteArray) =
         WebResourceResponse(mime, "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(body))
 
-    fun resetPageCount() = blocked.set(0)
+    fun resetPageCount() {
+        blocked.set(0)
+        if (BuildConfig.DEBUG) logged.clear()
+    }
 
     /** Counts something blocked outside [intercept], such as a pop-up or a redirect. */
     fun countBlocked() {
@@ -385,13 +418,16 @@ class AdBlocker private constructor(private val context: Context) {
     private fun build(load: (FilterList) -> CompiledList?) {
         val builder = RuleSet.Builder()
         val siteLists = ArrayList<Pair<String, DomainBlocklist>>()
+        val debugLists = ArrayList<Pair<String, DomainBlocklist>>()
         lists.filter { it.enabled }.forEach { list ->
             val compiled = runCatching { load(list) }.getOrNull() ?: return@forEach
             if (list.site) siteLists += list.id to compiled.domains else builder.add(compiled)
+            if (BuildConfig.DEBUG && !list.site) debugLists += list.id to compiled.domains
             if (compiled.rules != list.rules) edit(list.id) { it.copy(rules = compiled.rules) }
         }
         rules = builder.build()
         sites = siteLists
+        if (BuildConfig.DEBUG) debugDomains = debugLists
         page = null
     }
 
@@ -526,6 +562,8 @@ class AdBlocker private constructor(private val context: Context) {
     companion object {
         const val BUNDLED_ASSET = "blocklist-hosts.txt.gz"
         const val POPUP_ASSET = "blocklist-popups.txt.gz"
+        /** Debug builds: at most this many request lines a page, so a page that loops can't flood the log. */
+        private const val MAX_LOGGED = 2_000
         private const val STORE = "filter_lists"
         private const val KEY_LISTS = "lists"
         private const val KEY_LAST_CHECK = "last_auto_check"

@@ -91,6 +91,37 @@ class RuleSetTest {
     }
 
     @Test
+    fun explainAgreesWithBlocksAndNamesTheRules() {
+        val r = rules("""
+            0.0.0.0 video-ads.example
+            ||tracker.test^${'$'}third-party
+            /banner/*
+        """, """
+            @@||video-ads.example^${'$'}xhr
+            ||must.example^${'$'}important
+            @@||fine.example/banner/
+        """)
+        val page = "news.example"
+        fun explain(url: String, type: Int = ContentRequest.TYPE_IMAGE) = r.explain(RequestUrl(url), type, page)
+        for (url in listOf("https://video-ads.example/a", "https://cdn.video-ads.example/a", "https://tracker.test/p",
+            "https://x.test/banner/1.png", "https://fine.example/banner/1.png", "https://must.example/x", "https://ok.example/")) {
+            for (type in listOf(ContentRequest.TYPE_IMAGE, ContentRequest.TYPE_XHR, ContentRequest.TYPE_SCRIPT)) {
+                assertEquals("$url $type", r.blocks(RequestUrl(url), type, page), explain(url, type)?.blocked ?: false)
+            }
+        }
+        assertEquals(RuleSet.Verdict(true, RuleSet.DOMAIN), explain("https://cdn.video-ads.example/a"))
+        // A domain from a hosts list is let through by another list's exception.
+        assertEquals(RuleSet.Verdict(false, RuleSet.DOMAIN, "@@video-ads.example"),
+            explain("https://cdn.video-ads.example/a", ContentRequest.TYPE_XHR))
+        assertEquals(RuleSet.Verdict(true, "third-party-domain"), explain("https://tracker.test/p"))
+        assertNull(r.explain(RequestUrl("https://tracker.test/p"), ContentRequest.TYPE_IMAGE, "tracker.test"))
+        assertEquals("rule /banner/", explain("https://x.test/banner/1.png")?.rule?.substringBefore('*'))
+        assertEquals(false, explain("https://fine.example/banner/1.png")?.blocked)
+        assertEquals(true, explain("https://must.example/x")?.blocked)
+        assertNull(explain("https://ok.example/"))
+    }
+
+    @Test
     fun exceptionsWinOverBlocksAndImportantWinsOverExceptions() {
         val r = rules("""
             ||ads.example^

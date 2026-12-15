@@ -81,6 +81,28 @@ class RuleSet private constructor(
         return allow[request] == null
     }
 
+    /**
+     * Why [blocks] decides as it does for the same request, for debug logs: null when no rule matches at all. Takes the
+     * same steps in the same order, so [Verdict.blocked] always equals [blocks]; slower, since it names the rules.
+     */
+    fun explain(url: RequestUrl, type: Int, pageHost: String?): Verdict? {
+        val host = url.host ?: return null
+        val party = party(host, pageHost)
+        val request = ContentRequest(url, pageHost, type, party)
+        importantAllow[request]?.let { return Verdict(false, "important-exception", "@@${it.pattern}") }
+        important[request]?.let { return Verdict(true, "important-rule ${it.pattern}") }
+        val rule = when {
+            domains.isBlocked(host) -> DOMAIN
+            party == THIRD_PARTY && thirdPartyDomains.isBlocked(host) -> "third-party-domain"
+            else -> deny[request]?.let { "rule ${it.pattern}" }
+        } ?: return null
+        val exception = allow[request] ?: return Verdict(true, rule)
+        return Verdict(false, rule, "@@${exception.pattern}")
+    }
+
+    /** What [explain] found: the [rule] that matched and, when one let the request through, the [exception]. */
+    data class Verdict(val blocked: Boolean, val rule: String, val exception: String? = null)
+
     /** False when a @@…$document exception switches blocking off on the page at [pageUrl]. */
     fun pageAllowed(pageUrl: RequestUrl): Boolean = documentAllow[page(pageUrl)] == null
 
@@ -154,6 +176,9 @@ class RuleSet private constructor(
     }
 
     companion object {
+        /** [Verdict.rule] for a host on a blocked-domain list (a hosts line, a plain domain or "||domain^"). */
+        const val DOMAIN = "domain"
+
         val EMPTY = Builder().build()
 
         /** STRICT_FIRST_PARTY for the page's own host, FIRST_PARTY for its site, THIRD_PARTY for others. */
