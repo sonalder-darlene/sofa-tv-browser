@@ -46,8 +46,8 @@ class PrefsMap(private val p: SharedPreferences,
 fun resumeStore(context: Context) = ResumeStore(PrefsMap(context.getSharedPreferences("resume", Context.MODE_PRIVATE)))
 
 /** User settings. Every default favours privacy; nothing here is ever sent anywhere. */
-class Prefs(context: Context) {
-    private val p: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+class Prefs internal constructor(private val p: SharedPreferences) {
+    constructor(context: Context) : this(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
 
     /** The first-run search engine choice has been made. */
     var setupDone by boolean("setup_done", false)
@@ -76,8 +76,8 @@ class Prefs(context: Context) {
     var cookies by boolean("cookies", true)
     var blockThirdPartyCookies by boolean("block_3p_cookies", true)
     /**
-     * Sends the Global Privacy Control signal. Off by default: like the old Do Not Track header (which Sofa
-     * never sends), it is set by few browsers and so makes a visitor easier to single out.
+     * Sends the Global Privacy Control signal, asking sites not to sell or share the visitor's data. Off until the
+     * user turns it on.
      */
     var sendGpc by boolean("send_gpc", false)
     /** One of [UA_MODES]. Desktop suits a big screen and the pointer best. */

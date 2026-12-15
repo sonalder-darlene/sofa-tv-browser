@@ -435,7 +435,7 @@
     <string name="third_party_cookies">Block third-party cookies</string>
     <string name="third_party_cookies_sub">Stops embedded content from tracking you across sites</string>
     <string name="gpc">Global Privacy Control</string>
-    <string name="gpc_sub">Asks sites not to sell or share your data. Off by default: few browsers send it, so it can make you easier to recognise. Do Not Track is never sent.</string>
+    <string name="gpc_sub">Asks sites not to sell or share your data. Do Not Track is never sent.</string>
     <string name="safe_browsing">Google Safe Browsing</string>
     <string name="safe_browsing_sub">Checks pages against Google\'s list of dangerous sites; shares partial page-address hashes with Google</string>
     <string name="keep_history">Keep history for</string>
