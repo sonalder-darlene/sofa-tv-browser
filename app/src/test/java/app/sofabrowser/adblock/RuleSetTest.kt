@@ -91,6 +91,61 @@ class RuleSetTest {
     }
 
     @Test
+    fun bareHashLinesOfAHostsFileAreComments() {
+        // The header of a downloaded hosts file, empty comment lines included.
+        val text = """
+            # Title: a hosts file
+            #
+            # This hosts file is a merged collection of hosts from reputable sources,
+            # with a dash of crowd sourcing via GitHub
+            #
+            # ===============================================================
+            #${"   "}
+            127.0.0.1 localhost
+            ::1 localhost
+            #
+            0.0.0.0 ads.example
+            0.0.0.0 tracker.test # a note
+            #@
+            #?
+            #${'$'}
+            # End of file
+            #
+        """
+        val list = compile(text)
+        val withoutComments = compile(text.lines().filterNot { it.trim().startsWith("#") }.joinToString("\n"))
+        assertEquals(2, list.domains.size)
+        assertEquals(withoutComments.domains.size, list.domains.size)
+        assertEquals(0, list.filters.values.sumOf { it.size })
+        assertEquals(0, list.cosmetics.size)
+        assertEquals(0, list.skipped)
+        val r = RuleSet.Builder().apply { add(list) }.build()
+        assertFalse(r.blocks("https://vod3.cf.example-cdn.net/sec2/AbC123/video/1080/x.m3u8#cell=cf3"))
+        assertFalse(r.blocks("https://cdn.example.org/js/core/bridge3.html#goog_123"))
+        assertFalse(r.blocks("https://news.example/page.html#top"))
+        assertTrue(r.blocks("https://ads.example/a.js#x"))
+        assertTrue(r.blocks("https://cdn.tracker.test/p.gif"))
+        // Element hiding that starts with "#" still reads as element hiding.
+        assertEquals(2, compile("##.ad-box\n#@#.ad-banner").cosmetics.size)
+    }
+
+    @Test
+    fun rulesSeeSubresourceAddressesWithoutTheirFragment() {
+        val r = rules("""
+            .m3u8|
+            /track.js
+            =cf3
+        """)
+        // A fragment is never sent: an address ending in ".m3u8" before it ends there for the rules too.
+        assertTrue(r.blocks("https://cdn.example.org/a/x.m3u8#t=10"))
+        assertTrue(r.blocks("https://cdn.example.org/track.js#v2"))
+        // Text only in the fragment matches nothing.
+        assertFalse(r.blocks("https://cdn.example.org/a/x.mp4#cell=cf3"))
+        assertTrue(r.blocks("https://cdn.example.org/a/x.mp4?cell=cf3"))
+        assertEquals(false, r.explain(RequestUrl("https://cdn.example.org/a/x.mp4#cell=cf3"), ContentRequest.TYPE_MEDIA, "news.example")?.blocked ?: false)
+    }
+
+    @Test
     fun explainAgreesWithBlocksAndNamesTheRules() {
         val r = rules("""
             0.0.0.0 video-ads.example

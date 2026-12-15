@@ -68,12 +68,13 @@ class RuleSet private constructor(
 
     /**
      * Whether a subresource request for [url] of content [type] (ContentRequest.TYPE_*) is blocked on a page at
-     * [pageHost]. Call [pageAllowed] once per page first; this doesn't repeat it.
+     * [pageHost]. Call [pageAllowed] once per page first; this doesn't repeat it. Rules see the address without its
+     * fragment ("#…"), which a request never sends and lists are written without.
      */
     fun blocks(url: RequestUrl, type: Int, pageHost: String?): Boolean {
         val host = url.host ?: return false
         val party = party(host, pageHost)
-        val request = ContentRequest(url, pageHost, type, party)
+        val request = ContentRequest(withoutFragment(url), pageHost, type, party)
         if (importantAllow[request] != null) return false
         if (important[request] != null) return true
         val denied = domains.isBlocked(host) || party == THIRD_PARTY && thirdPartyDomains.isBlocked(host) || deny[request] != null
@@ -88,7 +89,7 @@ class RuleSet private constructor(
     fun explain(url: RequestUrl, type: Int, pageHost: String?): Verdict? {
         val host = url.host ?: return null
         val party = party(host, pageHost)
-        val request = ContentRequest(url, pageHost, type, party)
+        val request = ContentRequest(withoutFragment(url), pageHost, type, party)
         importantAllow[request]?.let { return Verdict(false, "important-exception", "@@${it.pattern}") }
         important[request]?.let { return Verdict(true, "important-rule ${it.pattern}") }
         val rule = when {
@@ -180,6 +181,12 @@ class RuleSet private constructor(
         const val DOMAIN = "domain"
 
         val EMPTY = Builder().build()
+
+        /** [url] without its fragment; the same object when it has none, as most addresses don't. */
+        internal fun withoutFragment(url: RequestUrl): RequestUrl {
+            val hash = url.full.indexOf('#')
+            return if (hash < 0) url else RequestUrl(url.full.substring(0, hash))
+        }
 
         /** STRICT_FIRST_PARTY for the page's own host, FIRST_PARTY for its site, THIRD_PARTY for others. */
         fun party(host: String, pageHost: String?): Int = when {

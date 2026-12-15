@@ -61,6 +61,9 @@
 
 **Fixes**
 
+- **Videos and pages on some sites work again after the filter lists are updated.** Updated hosts lists carry
+  empty comment lines, which Sofa read as a rule that blocked every address with a "#" in it: a video's playlist
+  could fail to load after half a minute, with ad blocking on and nothing else to see.
 - **Ad blocking can no longer freeze a page.** With Stronger ad blocking or a list of your own, some rules made Sofa
   search forever on addresses where a listed name runs on into a longer one (`ads.example.com.au` against
   `ads.example.com`): the page stopped loading, and a pop-up rule of that kind could freeze Sofa.

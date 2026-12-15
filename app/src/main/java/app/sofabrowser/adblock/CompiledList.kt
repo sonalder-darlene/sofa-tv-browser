@@ -49,7 +49,7 @@ class CompiledList(
     companion object {
         private const val MAGIC = 0x534f464c // "SOFL"
         /** Bump when the format or the parser changes: older caches are then compiled again from the list text. */
-        const val FORMAT = 2
+        const val FORMAT = 3
 
         private val NAMES = ABP_LISTS + ABP_LISTS.map { ABP_PREFIX_BADFILTER + it }
 
@@ -107,8 +107,9 @@ class CompiledList(
                 when {
                     line[0] == '!' -> decoder.decodeComment(line, info)
                     line[0] == '[' -> Unit // "[Adblock Plus 2.0]"
-                    // "# comment" in hosts files, but "##.ad" and "#@#.ad" hide elements
-                    line[0] == '#' && line.length > 1 && line[1] != '#' && line[1] != '@' && line[1] != '?' && line[1] != '$' -> Unit
+                    // "# comment" in hosts files, a lone "#" too (their headers have empty ones), but "##.ad" and "#@#.ad"
+                    // hide elements. Read as a network rule, "#" would block every address that has a "#" in it.
+                    line[0] == '#' && (line.length == 1 || line[1] !in "#@?$" || !CosmeticRule.looksCosmetic(line)) -> Unit
                     CosmeticRule.looksCosmetic(line) -> if (!runCatching { CosmeticRule.parse(line, cosmetics) }.getOrDefault(false)) skipped++
                     else -> {
                         // Most lines of most lists are a bare domain or a hosts line: no regex for those.
