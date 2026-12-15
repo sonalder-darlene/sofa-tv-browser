@@ -61,6 +61,36 @@ class RuleSetTest {
     }
 
     @Test
+    fun builtInRulesBlockTwoTrackingPixelsWithoutAnyList() {
+        assertEquals(2, BuiltInBlocking.filters.size)
+        val r = rules()
+        val pixels = listOf(
+            "https://t.co/i/adsct?bci=4&eci=3&event_id=0b1c&p_id=Twitter&tw_sale_amount=0",
+            "https://t.co/i/adsct",
+            "https://T.CO/i/adsct?txn_id=o1234",
+            "https://www.google.com/pagead/1p-user-list/123456789/?random=1&cv=11&fst=1&num=1",
+            "https://google.com/pagead/1p-user-list/123456789/",
+        )
+        for (url in pixels) {
+            assertTrue(url, r.blocks(url, accept = "image/avif,image/webp,*/*"))
+            assertTrue(url, r.blocks(url))
+            assertTrue(url, r.blocks(url, page = "https://www.google.com/search?q=x"))
+            // Subresources only: never a page or a window.
+            assertFalse(url, r.blocksPage(RequestUrl(url)))
+            assertFalse(url, r.blocksPopup(RequestUrl(url), "news.example"))
+        }
+        for (url in listOf(
+            "https://t.co/AbCdEf1234", "https://t.co/", "https://t.co/i/other?x=1",
+            "https://at.co/i/adsct?x=1", "https://t.co.example.org/i/adsct?x=1",
+            "https://www.google.com/pagead/1p-conversion/123456789/?x=1", "https://www.google.com/pagead/landing?x=1",
+            "https://www.google.com/search?q=pagead+1p-user-list", "https://www.google.com/",
+            "https://google.com.example.org/pagead/1p-user-list/1/", "https://example.org/pagead/1p-user-list/1/",
+        )) assertFalse(url, r.blocks(url))
+        // Like a list's rules, a list's exception lets them through.
+        assertFalse(rules("@@||google.com/pagead/1p-user-list/\$image").blocks(pixels[3], accept = "image/*"))
+    }
+
+    @Test
     fun exceptionsWinOverBlocksAndImportantWinsOverExceptions() {
         val r = rules("""
             ||ads.example^

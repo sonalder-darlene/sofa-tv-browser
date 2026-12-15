@@ -54,6 +54,11 @@
   within days.
 - **Drugs** now says plainly that its list is no longer maintained: its authors stopped updating it in 2026.
 
+**Privacy**
+
+- **Two more tracking pixels are blocked**, also without Stronger ad blocking: Twitter's ad pixel on t.co and
+  Google's remarketing pixel on google.com. Links on t.co and the rest of Google are not affected.
+
 **Fixes**
 
 - **Ad blocking can no longer freeze a page.** With Stronger ad blocking or a list of your own, some rules made Sofa

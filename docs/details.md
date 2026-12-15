@@ -134,7 +134,8 @@ Everything is matched on the TV; nothing about your browsing leaves it.
   with Sofa. **Stronger ad blocking** in Settings adds EasyList and EasyPrivacy, about 145,000 more rules, for TVs
   with a few MB of memory to spare; Sofa offers it once at start, never again once answered. Settings → Filter
   lists takes any other list by its address, in hosts, Adblock Plus or uBlock Origin format, and switches each list
-  on or off.
+  on or off. Sofa adds two rules of its own for tracking pixels on sites a list can't block whole: Twitter's at
+  `t.co/i/adsct` and Google's at `google.com/pagead/1p-user-list/`.
 - **Element hiding** removes the empty boxes and banners that blocked ads leave, also when a page adds them later.
 - **Pop-ups:** a window a page opens replaces the page in its tab (only you open new tabs). Sofa blocks windows a
   page opens without a press, windows to listed ad sites, windows a script opens to another site when you didn't

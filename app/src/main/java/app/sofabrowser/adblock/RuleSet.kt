@@ -96,11 +96,12 @@ class RuleSet private constructor(
 
     /**
      * Loads lists one at a time and merges them; $badfilter rules cancel matching rules from any list. Sofa's
-     * [BuiltInExceptions] are always added on top.
+     * [BuiltInBlocking] rules and [BuiltInExceptions] are always added on top.
      */
     class Builder {
         private val domainLists = ArrayList<DomainBlocklist>()
         private val filters = (ABP_LISTS + ABP_LISTS.map { ABP_PREFIX_BADFILTER + it }).associateWith { ArrayList<Pair<String, UnifiedFilter>>() }
+            .also { it.getValue(ABP_PREFIX_DENY).addAll(BuiltInBlocking.filters) }
         private val cosmetics = CosmeticIndex.Builder().apply { add(BuiltInExceptions.cosmetics) }
 
         fun add(list: CompiledList) {

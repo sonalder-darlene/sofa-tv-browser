@@ -129,8 +129,8 @@ class CosmeticsTest {
     fun builtInExceptionsAreOnlyElementHidingExceptions() {
         assertTrue(BuiltInExceptions.cosmetics.isNotEmpty())
         assertTrue(BuiltInExceptions.cosmetics.all { it.kind == CosmeticRule.EXCEPTION && it.domain.isNotEmpty() })
-        // Nothing is blocked or let through by them: a set with no lists has no rules at all.
-        assertEquals(0, RuleSet.EMPTY.rules)
+        // Nothing is blocked or let through by them: a set with no lists has only the built-in blocking rules.
+        assertEquals(BuiltInBlocking.filters.size, RuleSet.EMPTY.rules)
         assertEquals(emptyList<String>(), RuleSet.EMPTY.cosmeticsFor(RequestUrl("https://www.${baitExceptionSite()}/"))?.selectors)
     }
 
