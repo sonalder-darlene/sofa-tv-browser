@@ -8,6 +8,7 @@ import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewDatabase
+import androidx.webkit.ScriptHandler
 import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
@@ -134,10 +135,12 @@ object WebViews {
      * Injects [script] at document start in every frame when supported, without its comments ([ScriptText.compact]);
      * returns false otherwise.
      */
-    fun addDocumentStartScript(web: WebView, script: String): Boolean {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return false
-        WebViewCompat.addDocumentStartJavaScript(web, ScriptText.compact(script), setOf("*"))
-        return true
+    fun addDocumentStartScript(web: WebView, script: String): Boolean = documentStartScript(web, script) != null
+
+    /** As [addDocumentStartScript], with the handle that takes the script out of later pages; null when not supported. */
+    fun documentStartScript(web: WebView, script: String): ScriptHandler? {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return null
+        return WebViewCompat.addDocumentStartJavaScript(web, ScriptText.compact(script), setOf("*"))
     }
 
     /** Removes every trace of browsing: cookies, site storage, cache, form data and HTTP auth. */

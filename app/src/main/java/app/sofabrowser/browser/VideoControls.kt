@@ -559,6 +559,8 @@ class PageKey {
     val cosmetic = "_" + random(12)
     /** Name of the injected object that receives page downloads. */
     val downloads = "_" + random(12)
+    /** Name of the injected object that answers cookie banner refusal (ConsentRefusal). */
+    val consent = "_" + random(12)
 
     private companion object {
         val rng = java.security.SecureRandom()

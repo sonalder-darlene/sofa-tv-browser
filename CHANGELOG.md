@@ -58,6 +58,12 @@
 
 - **Two more tracking pixels are blocked**, also without Stronger ad blocking: Twitter's ad pixel on t.co and
   Google's remarketing pixel on google.com. Links on t.co and the rest of Google are not affected.
+- **Refuse cookie banners (experimental).** A new switch in Settings, under Stronger ad blocking, off until you turn
+  it on: when a site asks about cookies, Sofa answers "Reject" for you in the site's own banner, the way you would
+  by hand, and never accepts. A wall that asks you to accept or pay is hidden, with nothing accepted and nothing
+  paid. It knows the common consent tools and many single sites; a banner it doesn't know stays. A short notice
+  says "Cookie banner refused" once per page. It works in private browsing too, and a settings backup carries the
+  switch. With the switch off, pages get nothing of it.
 
 **Fixes**
 
@@ -97,9 +103,10 @@
 
 - After an update, Sofa compiles its two built-in lists again only when they have changed, instead of on the first
   start after every update. (They have changed in this version, so this first update still does it once.)
-- **A smaller download**: about 2.16 MB instead of 2.34 MB. The built-in lists are stored in an order that packs
-  tighter (the same sites, the same blocking), the TV banner is a smaller picture with the same pixels, and some
-  data Sofa never reads is left out.
+- **About the same download, with cookie banner refusal in it**: about 2.39 MB, from 2.34 MB. The built-in lists
+  are stored in an order that packs tighter (the same sites, the same blocking), the TV banner is a smaller picture
+  with the same pixels, and some data Sofa never reads is left out; that makes room for most of the 210 KB that
+  the cookie banner rules and their engine take.
 - The scripts Sofa adds to every page and frame (video controls, in-page ad blocking, downloads) are sent without
   their comments and indentation: about 28 % less text for the TV to read in each frame.
 - Sofa Player is set up only the first time it plays: leaving or closing Sofa no longer builds it for nothing.

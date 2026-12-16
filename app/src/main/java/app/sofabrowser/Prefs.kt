@@ -76,6 +76,11 @@ class Prefs internal constructor(private val p: SharedPreferences) {
     var cookies by boolean("cookies", true)
     var blockThirdPartyCookies by boolean("block_3p_cookies", true)
     /**
+     * Answers "reject" for the user when a site asks about cookies (ConsentRefusal); never accepts. Experimental: off
+     * until the user turns it on in Settings, and never offered at first start.
+     */
+    var refuseCookieBanners by boolean("refuse_cookie_banners", false)
+    /**
      * Sends the Global Privacy Control signal, asking sites not to sell or share the visitor's data. Off until the
      * user turns it on.
      */

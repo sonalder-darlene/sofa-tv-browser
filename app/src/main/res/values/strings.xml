@@ -138,6 +138,8 @@
     <string name="link_blocked">Sofa doesn\'t open other apps from web pages</string>
     <string name="popup_blocked">Pop-up blocked</string>
     <string name="popup_blocked_allow">Blocked a pop-up. To open it, use Allow once in the menu.</string>
+    <string name="cookie_banner_refused">Cookie banner refused</string>
+    <string name="cookie_banner_hidden">Cookie banner hidden</string>
     <string name="redirect_blocked_allow">Blocked a redirect. To follow it, use Allow once in the menu.</string>
     <string name="allow_once">Allow once</string>
     <string name="page_held_allow">Out of sight, this page tried to open %1$s. To open it, use Allow once in the menu.</string>
@@ -240,6 +242,8 @@
     <string name="stronger_adblock">Stronger ad blocking</string>
     <string name="stronger_adblock_sub">Adds EasyList and EasyPrivacy: more ads, trackers and pop-ups blocked, and the empty boxes ads leave hidden. Uses about 4 MB more memory; best with automatic list updates.</string>
     <string name="stronger_adblock_downloading">Downloading EasyList and EasyPrivacy…</string>
+    <string name="refuse_cookie_banners">Refuse cookie banners (experimental)</string>
+    <string name="refuse_cookie_banners_sub">Not proven on every site yet. When a site asks about cookies, Sofa answers \"Reject\" for you and never accepts. A wall that asks you to accept or pay is hidden.</string>
     <string name="auto_update_lists">Update filter lists automatically</string>
     <string name="auto_update_lists_sub">Every few days, for the lists that are on. Sofa downloads each from its address without cookies; those sites see your IP address.</string>
     <string name="auto_update_suggest_title">Keep them up to date?</string>

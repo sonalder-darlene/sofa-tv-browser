@@ -89,6 +89,7 @@ object SettingsFile {
         "keys_to_page" to Names,
         // Privacy
         "adblock" to Bool,
+        "refuse_cookie_banners" to Bool,
         "auto_update_lists" to Bool,
         "dns_main" to Text(2_000, ::isDns),
         "dns_fallback" to Text(2_000, ::isDns),

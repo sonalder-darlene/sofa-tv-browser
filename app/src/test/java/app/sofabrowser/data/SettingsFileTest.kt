@@ -35,6 +35,12 @@ class SettingsFileTest {
         assertEquals("color:ocean", taken["home_background"])
     }
 
+    @Test fun carriesRefusingCookieBanners() {
+        assertEquals(mapOf("refuse_cookie_banners" to true) to 0, SettingsFile.clean(mapOf("refuse_cookie_banners" to true)))
+        assertEquals(mapOf("refuse_cookie_banners" to false) to 0, SettingsFile.clean(mapOf("refuse_cookie_banners" to false)))
+        assertEquals(1, SettingsFile.clean(mapOf("refuse_cookie_banners" to "yes")).second)
+    }
+
     @Test fun takesEveryFormOfCustomDns() {
         for (dns in listOf("quad9", "https://dns.example/dns-query", "tls://dns.example", "tls://dns.example:8853", "192.0.2.53",
             "[2001:db8::53]:5353")) {

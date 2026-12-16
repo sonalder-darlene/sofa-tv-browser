@@ -37,6 +37,7 @@ import app.sofabrowser.browser.RefreshRateMatch
 import app.sofabrowser.browser.StreamCopyProvider
 import app.sofabrowser.browser.WatchTarget
 import app.sofabrowser.browser.WebViews
+import app.sofabrowser.consent.ConsentRefusal
 import app.sofabrowser.data.Db
 import app.sofabrowser.dns.CustomDns
 import app.sofabrowser.dns.DnsProviders
@@ -206,6 +207,10 @@ class SettingsActivity : Activity() {
         switch(R.string.adblock_setting, R.string.adblock_setting_sub, prefs::adBlock)
 
         strongerRow()
+        // Experimental, off by default and never offered in setup; it works whether ad blocking is on or not.
+        if (ConsentRefusal.supported) {
+            switch(R.string.refuse_cookie_banners, R.string.refuse_cookie_banners_sub, prefs::refuseCookieBanners)
+        }
         switch(R.string.auto_update_lists, R.string.auto_update_lists_sub, prefs::autoUpdateLists) { on -> listUpdatesChanged(on) }
         listsRow = nav(R.string.filter_lists, rulesText(blocker.rules.rules)) {
             startActivity(Intent(this, SettingsActivity::class.java).putExtra(PAGE, PAGE_LISTS))

@@ -26,6 +26,16 @@ class PrefsTest {
         assertFalse(Prefs(fresh).sendGpc)
     }
 
+    @Test fun refusingCookieBannersIsOffByDefault() {
+        val stored = MapPrefs()
+        assertFalse(Prefs(stored).refuseCookieBanners)
+        assertFalse(stored.contains("refuse_cookie_banners"))
+
+        Prefs(stored).refuseCookieBanners = true
+        assertEquals(true, stored.all["refuse_cookie_banners"])
+        assertTrue(Prefs(stored).refuseCookieBanners)
+    }
+
     /** SharedPreferences over a map, written at once. */
     private class MapPrefs(private val values: MutableMap<String, Any?> = mutableMapOf()) : SharedPreferences {
         override fun getAll(): Map<String, *> = HashMap(values)

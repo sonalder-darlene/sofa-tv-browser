@@ -37,6 +37,7 @@ import app.sofabrowser.adblock.FilterList
 import app.sofabrowser.adblock.InPageBlocking
 import app.sofabrowser.adblock.NavigationGuard
 import app.sofabrowser.adblock.Sites
+import app.sofabrowser.consent.ConsentRefusal
 import app.sofabrowser.dns.LoopbackProxy
 import app.sofabrowser.dns.SecureDns
 import java.io.ByteArrayInputStream
@@ -76,6 +77,8 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
         fun onPopupBlocked(url: String?)
         /** The page tried to leave for a listed host on its own; "Allow once" can follow it. */
         fun onRedirectBlocked()
+        /** A cookie banner on the page was refused for the user (or, with [hiddenOnly], could only be hidden). */
+        fun onCookieBannerRefused(hiddenOnly: Boolean)
         /**
          * A Site filters [list] blocks the site at [url]. With [replaced], an empty page took its place in the history;
          * otherwise the navigation was stopped and the page before stays.
@@ -195,6 +198,11 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
             guard.blocked(url, SystemClock.uptimeMillis())
             host.onPopupBlocked(url.takeIf(::isWebUrl))
         }
+        // Off by default (experimental): then pages get none of it. Settings switches it for the pages loaded after.
+        consent = ConsentRefusal.attach(context, view, key, active = { prefs.refuseCookieBanners }) { done ->
+            // One notice per page, however many frames had a banner.
+            if (!bannerNoticed) { bannerNoticed = true; host.onCookieBannerRefused(done.hiddenOnly) }
+        }
         view.webViewClient = client
         view.webChromeClient = chrome
         view.setDownloadListener { url, ua, disposition, mime, length -> host.onDownload(url, ua, disposition, mime, length) }
@@ -208,12 +216,14 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
             it.destroy()
         }
         web = null
+        consent = null
         frames.clear()
         host.onPlaying(false)
     }
 
     fun applySettings() {
         web?.let { WebViews.configure(it, prefs); applyGpc(it) }
+        consent?.set(prefs.refuseCookieBanners)
         browseAsChanged()
     }
 
@@ -276,6 +286,10 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
 
     /** Navigations stopped and started again for "Browse as" since the last page started; see [switchBrowseAs]. */
     private var restarts = 0
+    /** A cookie banner notice was shown for the page now loading. */
+    private var bannerNoticed = false
+    /** Cookie banner refusal in this tab's WebView; null without one, or where WebView can't run it. */
+    private var consent: ConsentRefusal.Switch? = null
 
     @SuppressLint("RequiresFeature") // MULTI_PROFILE is checked via profilesSupported
     private fun applyGpc(view: WebView) {
@@ -295,6 +309,7 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
             pageUrl = url
             guard.pageStarted()
             restarts = 0
+            bannerNoticed = false
             // A form sent to another site, or the page's own history.back(), never passes shouldOverrideUrlLoading: such
             // a page loads as the page before it was presented, and the next navigation switches.
             if (app.sofabrowser.BuildConfig.DEBUG && isWebUrl(url) && presentedFor(url) != presented) {
