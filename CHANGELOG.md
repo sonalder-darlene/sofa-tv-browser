@@ -103,10 +103,6 @@
 
 - After an update, Sofa compiles its two built-in lists again only when they have changed, instead of on the first
   start after every update. (They have changed in this version, so this first update still does it once.)
-- **About the same download, with cookie banner refusal in it**: about 2.39 MB, from 2.34 MB. The built-in lists
-  are stored in an order that packs tighter (the same sites, the same blocking), the TV banner is a smaller picture
-  with the same pixels, and some data Sofa never reads is left out; that makes room for most of the 210 KB that
-  the cookie banner rules and their engine take.
 - The scripts Sofa adds to every page and frame (video controls, in-page ad blocking, downloads) are sent without
   their comments and indentation: about 28 % less text for the TV to read in each frame.
 - Sofa Player is set up only the first time it plays: leaving or closing Sofa no longer builds it for nothing.
