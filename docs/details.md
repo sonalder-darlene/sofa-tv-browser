@@ -152,6 +152,28 @@ Everything is matched on the TV; nothing about your browsing leaves it.
 - **Per site:** the Ad block button in the menu switches all of this off for one site and shows how much was
   blocked on the page. In private browsing that switch lasts only until private browsing ends and is not kept.
 
+### Cookie banners (experimental)
+
+**Refuse cookie banners** in Settings, under Stronger ad blocking, is off until you turn it on, and Sofa doesn't
+offer it at first start. It works whether ad blocking is on or not.
+
+- **What it does:** when a site asks about cookies, Sofa finds the site's own consent banner and answers "Reject"
+  in it, the way you would by hand, including "Settings → turn everything off → Save" where reject isn't on the
+  first screen. The banner goes away, and the site stores your refusal the way it always does. A short notice
+  says "Cookie banner refused" once per page.
+- **It never accepts.** Sofa only ever tells its engine to refuse; the engine's guessing from button texts, which
+  could press "OK" or "Accept", stays off.
+- **Accept-or-pay walls** ("accept cookies or subscribe") are hidden, with nothing accepted and nothing paid; the
+  notice then says "Cookie banner hidden". The wall comes back on the site's next visit.
+- **What it doesn't do:** a banner its rules don't know stays where it is. It logs into nothing. A site asks
+  again when its own cookie runs out, after "Clear browsing data on exit", and in each private browsing session.
+- **How:** the rules and the engine are DuckDuckGo's autoconsent (MPL-2.0), bundled with Sofa and run on the TV.
+  Nothing is downloaded for it and nothing it sees leaves the TV. Each page first gets the few rules that apply
+  to every page and its site's own, then the rules for the consent tools whose elements it actually has.
+- **Switching:** the setting applies to the pages each tab loads after you change it. With it off, pages get
+  nothing of it. There is no switch per site yet: to answer a site's banner yourself, turn the setting off.
+  Private tabs work the same way, and a settings backup carries the setting.
+
 ### Site filters
 
 Settings → Site filters blocks whole sites, not just their ads, whichever way you reach them: a typed address, a

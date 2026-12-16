@@ -222,20 +222,23 @@ On a TV, turn on network debugging, then run `adb connect <tv-ip>:5555` and `adb
 ```
 app/src/main/java/app/sofabrowser/   browser/ (pointer, WebView, tabs), screen/ (the main screen's parts),
                                      player/ (Sofa Player), ui/, downloads/, adblock/ (ad blocking, Site filters),
-                                     dns/ (Custom DNS), lock/ (parental PIN), data/
+                                     consent/ (cookie banners), dns/ (Custom DNS), lock/ (parental PIN), data/
 app/src/main/java/jp/hazuki/…        the Yuzu Browser filter-rule engine (Apache-2.0, see NOTICE.md)
+app/src/main/assets/autoconsent*     DuckDuckGo's autoconsent engine and rules (MPL-2.0, see NOTICE.md)
 app/src/standard/                    the updater
 app/src/play/                        an empty stand-in for the updater
 fastlane/metadata/android/           store listing: descriptions, changelogs, graphics, screenshots
 art/                                 SVG sources of the banner, the store graphics and the README badges
-tools/                               update-blocklist.sh, and render-art.sh (needs rsvg-convert, oxipng, Inter)
+tools/                               update-blocklist.sh, update-autoconsent.sh (needs Node: nix develop .#tools),
+                                     and render-art.sh (needs rsvg-convert, oxipng, Inter)
 ```
 
 ## Licence
 
 Sofa TV Browser is free software under the [GNU General Public License v3.0 only](LICENSE) (`GPL-3.0-only`). The
 third-party parts (Material Symbols icons, the search engines' icons, the StevenBlack hosts list, HaGeZi's Pop-Up Ads
-list, the Yuzu Browser ad-block engine, `androidx.webkit` and AndroidX Media3) are listed in [NOTICE.md](NOTICE.md).
+list, the Yuzu Browser ad-block engine, DuckDuckGo's autoconsent, `androidx.webkit` and AndroidX Media3) are listed in
+[NOTICE.md](NOTICE.md).
 
 Sofa follows the remote-control design of BrowsHere, TCL's TV browser, but contains none of its code, assets or
 text.
@@ -247,3 +250,5 @@ without their code. The lists are the work of [StevenBlack/hosts](https://github
 [HaGeZi](https://github.com/hagezi/dns-blocklists), [the EasyList authors](https://easylist.to/),
 [FMHY](https://github.com/fmhy/FMHYFilterlist), [malware-filter](https://gitlab.com/malware-filter),
 [CERT Polska](https://cert.pl/) and [the Block List Project](https://github.com/blocklistproject/Lists).
+Refusing cookie banners is the work of [DuckDuckGo's autoconsent](https://github.com/duckduckgo/autoconsent) (MPL-2.0),
+its engine and rules bundled unchanged.
