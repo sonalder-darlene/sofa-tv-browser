@@ -115,6 +115,10 @@
   four times a second during a download, and pictures and scripts no longer go through the video finder's and
   the allowed sites' checks on every page.
 
+**Smaller things**
+
+- The bundled lists are refreshed: about 91,000 StevenBlack and 71,000 HaGeZi pop-up domains.
+
 ## 1.3.2 (2026-12-07)
 
 **Scrolling**
