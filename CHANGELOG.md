@@ -91,6 +91,9 @@
 - **A download keeps the type you agreed to.** When a site's server names the file itself, Sofa takes that name
   only if it keeps the type of the one you were asked about: "picture.jpg" can no longer arrive as "setup.apk".
   Invisible characters that turn text around are removed from file names, so a name can't show a false type.
+- **Turning off Global Privacy Control turns it off in open tabs too.** Their next pages no longer tell sites the
+  signal is on; before, only new tabs or a restart of Sofa stopped it. With the setting on, the signal is added
+  once per tab instead of again each time you come back to Sofa.
 - Importing a bookmarks file made to be slow (thousands of unclosed tags) no longer keeps Sofa busy for good.
 - **Custom DNS is harder to misuse from other apps.** The small relay Sofa runs on the TV for Custom DNS no longer
   reaches the TV's own network address, drops a connection that takes over 10 seconds to say where it goes, and

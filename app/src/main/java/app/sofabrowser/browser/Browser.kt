@@ -28,6 +28,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.CustomHeader
 import androidx.webkit.ProfileStore
+import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.sofabrowser.Prefs
@@ -168,6 +169,7 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
         presented = null
         web = view
         presentAs(null)
+        gpcScript = null // a new WebView has none of the old one's scripts
         applyGpc(view)
         // Fresh random names per view for everything injected into pages (see PageKey).
         val key = PageKey()
@@ -217,6 +219,7 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
         }
         web = null
         consent = null
+        gpcScript = null
         frames.clear()
         host.onPlaying(false)
     }
@@ -290,10 +293,18 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
     private var bannerNoticed = false
     /** Cookie banner refusal in this tab's WebView; null without one, or where WebView can't run it. */
     private var consent: ConsentRefusal.Switch? = null
+    /** The Global Privacy Control script in this tab's WebView, added once; null while it is off or unsupported. */
+    private var gpcScript: ScriptHandler? = null
 
+    /** Puts Global Privacy Control in, or takes it out of, the pages [view] loads from now on. */
     @SuppressLint("RequiresFeature") // MULTI_PROFILE is checked via profilesSupported
     private fun applyGpc(view: WebView) {
-        if (prefs.sendGpc) WebViews.addDocumentStartScript(view, GPC_SCRIPT)
+        if (prefs.sendGpc) {
+            if (gpcScript == null) gpcScript = WebViews.documentStartScript(view, GPC_SCRIPT)
+        } else {
+            gpcScript?.remove()
+            gpcScript = null
+        }
         if (!profilesSupported || !WebViewFeature.isFeatureSupported(WebViewFeature.CUSTOM_REQUEST_HEADERS)) return
         val profile = WebViewCompat.getProfile(view)
         if (prefs.sendGpc) profile.addCustomHeader(CustomHeader("Sec-GPC", "1", setOf("*")))
