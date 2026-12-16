@@ -48,6 +48,11 @@
           ];
         };
 
+        # Node for tools/update-autoconsent.sh (`nix develop .#tools`).
+        tools = pkgs.mkShell {
+          packages = [ pkgs.nodejs_22 ];
+        };
+
         emulator = pkgs.mkShell {
           packages = [ pkgs.jdk21 tvAndroid.platform-tools ];
           JAVA_HOME = pkgs.jdk21.home;

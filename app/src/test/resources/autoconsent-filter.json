@@ -1,0 +1,466 @@
+[
+ {
+  "url": "https://www.example.com/",
+  "mainFrame": true,
+  "rules": 912,
+  "names": "be1792076a641ad01b85c43eee77b553e710392ede69f1b1fa5711315c82de23",
+  "strings": 4157,
+  "kept": "394cb84b2c709b494c0ebe4f3cc1b0b831dacf1c61504b1c3c9736b1ed4aa5da"
+ },
+ {
+  "url": "https://www.example.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://example.org/some/page?x=1",
+  "mainFrame": true,
+  "rules": 912,
+  "names": "be1792076a641ad01b85c43eee77b553e710392ede69f1b1fa5711315c82de23",
+  "strings": 4157,
+  "kept": "394cb84b2c709b494c0ebe4f3cc1b0b831dacf1c61504b1c3c9736b1ed4aa5da"
+ },
+ {
+  "url": "https://example.org/some/page?x=1",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "http://192.168.1.1/",
+  "mainFrame": true,
+  "rules": 912,
+  "names": "be1792076a641ad01b85c43eee77b553e710392ede69f1b1fa5711315c82de23",
+  "strings": 4157,
+  "kept": "394cb84b2c709b494c0ebe4f3cc1b0b831dacf1c61504b1c3c9736b1ed4aa5da"
+ },
+ {
+  "url": "http://192.168.1.1/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://consent.youtube.com/m?continue=https%3A%2F%2Fwww.youtube.com%2F",
+  "mainFrame": true,
+  "rules": 912,
+  "names": "be1792076a641ad01b85c43eee77b553e710392ede69f1b1fa5711315c82de23",
+  "strings": 4157,
+  "kept": "394cb84b2c709b494c0ebe4f3cc1b0b831dacf1c61504b1c3c9736b1ed4aa5da"
+ },
+ {
+  "url": "https://consent.youtube.com/m?continue=https%3A%2F%2Fwww.youtube.com%2F",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://consent.google.com/ml?continue=https://www.google.com/",
+  "mainFrame": true,
+  "rules": 912,
+  "names": "be1792076a641ad01b85c43eee77b553e710392ede69f1b1fa5711315c82de23",
+  "strings": 4157,
+  "kept": "394cb84b2c709b494c0ebe4f3cc1b0b831dacf1c61504b1c3c9736b1ed4aa5da"
+ },
+ {
+  "url": "https://consent.google.com/ml?continue=https://www.google.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "about:blank",
+  "mainFrame": true,
+  "rules": 912,
+  "names": "be1792076a641ad01b85c43eee77b553e710392ede69f1b1fa5711315c82de23",
+  "strings": 4157,
+  "kept": "394cb84b2c709b494c0ebe4f3cc1b0b831dacf1c61504b1c3c9736b1ed4aa5da"
+ },
+ {
+  "url": "about:blank",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://combell.com/",
+  "mainFrame": true,
+  "rules": 912,
+  "names": "be1792076a641ad01b85c43eee77b553e710392ede69f1b1fa5711315c82de23",
+  "strings": 4157,
+  "kept": "394cb84b2c709b494c0ebe4f3cc1b0b831dacf1c61504b1c3c9736b1ed4aa5da"
+ },
+ {
+  "url": "https://combell.com/",
+  "mainFrame": false,
+  "rules": 1,
+  "names": "c27f03749a2aa0f12253a89304ff56806f816b61bedba0f28d98563ffa3ae814",
+  "strings": 4158,
+  "kept": "4c80adccf0f9f7c4dace4865a8f43c754eb7e727d81b48b44381dabdd6715956"
+ },
+ {
+  "url": "https://aliexpress.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "afc01b5056c4def09a926cf7b5fd25ffc650402e4bdbec04f857f5663f46e0c2",
+  "strings": 4302,
+  "kept": "c10332f387ec5acd80a6f46ebfe6d58a97e6a67859fe14f3bc04d2b32596958a"
+ },
+ {
+  "url": "https://aliexpress.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://telekom.hu/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "4a4981d5b24886234b432f54ab113b992f0843c3ba86300948a069ba90ba18a6",
+  "strings": 4414,
+  "kept": "9a30557d2075d99eb7d3377e3fe4c5d14177b77e07a3e4184bb1756a4f41aeb8"
+ },
+ {
+  "url": "https://telekom.hu/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://lakenhal.nl/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "3e33e19e63008b5dcb9b59a017bb6f861390a1026fdedf59533536151fb80a9e",
+  "strings": 4455,
+  "kept": "1a38a8509caa3dc2d1b9497d03d2d3154c4cd3c05757f9a88e5f8d30e02ecadd"
+ },
+ {
+  "url": "https://lakenhal.nl/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://bing.com/",
+  "mainFrame": true,
+  "rules": 914,
+  "names": "e7c7049fd278bc1794d221002e7010f0b9eef662127401aed9bb6bcce442013a",
+  "strings": 4591,
+  "kept": "dc6e153277c0c4ed36f6cee383c8e3d88701b11c23805dedf2493aa8bd3e5027"
+ },
+ {
+  "url": "https://bing.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://channel4.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "67293826504d12b62929c3f628a55ab3e6d670e9beac59504908494d9d0ef381",
+  "strings": 4733,
+  "kept": "bca3ca165a3b775709f3dee21a2ce8b55d27ff3dc20f6d019e5ac6a8be507bb1"
+ },
+ {
+  "url": "https://channel4.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://cs.money/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "25515844632cb773ce11490f219bbfe0bf293a4502ab22eb318339a8638f5d34",
+  "strings": 4889,
+  "kept": "f41799da5c4b73baff82a9b0978063180fc4c6f5a177205a16ca9d9f78cfb99f"
+ },
+ {
+  "url": "https://cs.money/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://eduardolosilla.es/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "e04f75841e3cba58d66c62392574d9e48e2c110ff036ab6cba46a218ecaed075",
+  "strings": 5033,
+  "kept": "63f3b428131b36097b727aea96653dc00acc8c1d03a0db28f042c8b0b7295ae1"
+ },
+ {
+  "url": "https://eduardolosilla.es/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://fc2.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "5b07168e023afe65f1e4ffea87134ed3a0f8d99401d54f9854647c185a07cbb4",
+  "strings": 5168,
+  "kept": "a54d748077894da87379e97a9be845cbd01ef4024416eec7bc51603b7c13f22d"
+ },
+ {
+  "url": "https://fc2.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://gjerrigknark.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "f1ce524753a0b11b0a99274cd5ac8811f89dab8671f74ebf3ddc6e4c76b0dee3",
+  "strings": 5310,
+  "kept": "3bf18e57f26873c3e4c906ab292439a13623889cc0d6970a8ef64c98505c72ea"
+ },
+ {
+  "url": "https://gjerrigknark.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://jetpens.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "74355931d082acc7741898aabafa8fd8137bc399b4f8e2e8ec9bb84412a6464f",
+  "strings": 5575,
+  "kept": "26fef198ec9cf1345981c775d2dd17a092eff40d76e9ec5f8bfd4fb121803691"
+ },
+ {
+  "url": "https://jetpens.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://la-becanerie.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "da01b456983d7978989ada8b240ab2a3155ba35bb7e32267db7dc728c8ac7d86",
+  "strings": 5729,
+  "kept": "4c4a7f350f0f48ef0f262cb7779287eb56969c7b05f5a9b58b33e42f380d20bb"
+ },
+ {
+  "url": "https://la-becanerie.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://lucua.jp/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "287795a41ffb72e885c8838185720bb90419f4467432ec4708bbd75a37b44281",
+  "strings": 5895,
+  "kept": "99e23ca05c9dcb6c201ec42747077c56ab8f4ca03fd3ce035bc9edcd7033be5f"
+ },
+ {
+  "url": "https://lucua.jp/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://mites.gob.es/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "471b19b3fccd85a6380f2b291eefa81e05574a824c9b47b3fb1ccaf37a9c4714",
+  "strings": 6037,
+  "kept": "b98d3b90dbcc896d72d864502739d02c3e191b69a12bc5a90d6cfeb441424ff7"
+ },
+ {
+  "url": "https://mites.gob.es/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://niedziela.pl/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "573ff2861f985eb94c8e1dc04a74d6047c1e714586d7528b2a4d6223c569ada0",
+  "strings": 6162,
+  "kept": "a7c78e4444649358103960edc8db71e75133861cc12e218a728237b36040aec8"
+ },
+ {
+  "url": "https://niedziela.pl/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://opalcollection.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "cb0f4da41e8c911ec22afc5d5d3e36d55d6b48943cb1a46e3bf156c49179c169",
+  "strings": 6306,
+  "kept": "5f5bb4f4fe08b74f07565e861864b3f6bb82cce9629f526fe4b29a2143d01811"
+ },
+ {
+  "url": "https://opalcollection.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://podimo.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "3bd6e69d7b23a53ab266590aeea738d68ee9c176e13d8e6395064b50f6286039",
+  "strings": 6458,
+  "kept": "53e54ad97eb9382b9a24643ac9280a990556cc1eb36f18ac182922184448ce53"
+ },
+ {
+  "url": "https://podimo.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://realme.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "3c4b6274696be1e51d0408aca63e66a75c7bce20ae69b38f1f49ad954d2b3bdb",
+  "strings": 6626,
+  "kept": "832602b04596d7558b5249ad77f40f83ac3f68b88cb481c558ce281522878cf6"
+ },
+ {
+  "url": "https://realme.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://www.samsung.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "3f7b2432c3e99c403c60ee8ace9e3b0bd6fd0346b1fb8c19f6089ca1ebbe8e00",
+  "strings": 6790,
+  "kept": "af96aa83329d779879c23ceea8b3fa990801487ac9e778958f9dcca4d770f6b9"
+ },
+ {
+  "url": "https://www.samsung.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://synergy.net.au/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "08d69bbf295387a61085c3ecc29407cfa4080ffa6becbc95a5435c3eb4e0f006",
+  "strings": 7072,
+  "kept": "b37f2a8f3417d73850e4d5d722b849a2aab2eb958f11b67369fa82e814f48535"
+ },
+ {
+  "url": "https://synergy.net.au/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://tradecalculator.co.uk/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "6c63cc14c0c711bf5c36ecf4c03bcdbcfa18a4433c17a18a7c74de8f5a6de3aa",
+  "strings": 7242,
+  "kept": "ab6cc232e49a96f3babd7d9ade52c60d5e881d5af0c561f1981e7c11d16f5ee8"
+ },
+ {
+  "url": "https://tradecalculator.co.uk/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://vmock.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "7b991c85f0af5baad76057c060fe4f50ec6f1ec9f634201276888a221a41bcdd",
+  "strings": 7408,
+  "kept": "255a76d17e7274ec75ebcf691e793a46f65912f665b18760c17484a0eaade17f"
+ },
+ {
+  "url": "https://vmock.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "url": "https://ziptozipmoving.com/",
+  "mainFrame": true,
+  "rules": 913,
+  "names": "e91bfbd5c6c2b4f20d12fbfc16d4d69a4946201da1dca20ce511d072f3755bb3",
+  "strings": 7554,
+  "kept": "fa17568e18ecd816774804abe828a2d74ea2c2f8e198f234c2459e1e0f44f693"
+ },
+ {
+  "url": "https://ziptozipmoving.com/",
+  "mainFrame": false,
+  "rules": 0,
+  "names": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "strings": 0,
+  "kept": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ }
+]

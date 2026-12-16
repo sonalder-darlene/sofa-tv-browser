@@ -135,7 +135,10 @@ abstract class CopyLegalFiles : DefaultTask() {
 }
 
 val legalAssets = tasks.register<CopyLegalFiles>("legalAssets") {
-    sources.from(rootProject.file("LICENSE"), rootProject.file("NOTICE.md"), rootProject.file("LICENSE-APACHE-2.0.txt"))
+    sources.from(
+        rootProject.file("LICENSE"), rootProject.file("NOTICE.md"), rootProject.file("LICENSE-APACHE-2.0.txt"),
+        rootProject.file("LICENSE-MPL-2.0.txt"),
+    )
 }
 
 // The bundled filter lists' cache stamp (AdBlocker.stamp): a CRC of the two files, so an update that keeps them
@@ -147,8 +150,8 @@ val bundledListsStamp = assetBytes("blocklist-hosts.txt.gz").zip(assetBytes("blo
 
 androidComponents {
     onVariants { variant ->
-        // Ships LICENSE, NOTICE.md and the Apache licence of the bundled ad-block engine: the APK carries its licences, and
-        // About can show the first two.
+        // Ships LICENSE, NOTICE.md and the licences of the bundled ad-block engine (Apache) and cookie banner engine (MPL):
+        // the APK carries its licences, and About can show the first two.
         variant.sources.assets?.addGeneratedSourceDirectory(legalAssets, CopyLegalFiles::outputDir)
         variant.buildConfigFields?.put("BUNDLED_LISTS_STAMP",
             bundledListsStamp.map { BuildConfigField("long", "${it}L", "CRC of the bundled filter lists") })
@@ -164,4 +167,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
 
     testImplementation("junit:junit:4.13.2")
+    // Android's org.json is a stub in JVM unit tests; this is the same API (ConsentRulesTest).
+    testImplementation("org.json:json:20261213")
 }

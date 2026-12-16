@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "Builds Sofa's copy of DuckDuckGo's autoconsent (MPL-2.0); see tools/update-autoconsent.sh",
+  "type": "module",
+  "dependencies": {
+    "@duckduckgo/autoconsent": "18.23.0",
+    "esbuild": "0.28.2"
+  }
+}
