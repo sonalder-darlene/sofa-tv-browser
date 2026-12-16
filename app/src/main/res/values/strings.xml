@@ -243,7 +243,7 @@
     <string name="stronger_adblock_sub">Adds EasyList and EasyPrivacy: more ads, trackers and pop-ups blocked, and the empty boxes ads leave hidden. Uses about 4 MB more memory; best with automatic list updates.</string>
     <string name="stronger_adblock_downloading">Downloading EasyList and EasyPrivacy…</string>
     <string name="refuse_cookie_banners">Refuse cookie banners (experimental)</string>
-    <string name="refuse_cookie_banners_sub">Not proven on every site yet. When a site asks about cookies, Sofa answers \"Reject\" for you and never accepts. A wall that asks you to accept or pay is hidden.</string>
+    <string name="refuse_cookie_banners_sub">Experimental: uses much more memory in each tab and can make browsing less smooth on low-end TVs. Not proven on every site yet. When a site asks about cookies, Sofa answers \"Reject\" for you and never accepts. A wall that asks you to accept or pay is hidden.</string>
     <string name="auto_update_lists">Update filter lists automatically</string>
     <string name="auto_update_lists_sub">Every few days, for the lists that are on. Sofa downloads each from its address without cookies; those sites see your IP address.</string>
     <string name="auto_update_suggest_title">Keep them up to date?</string>

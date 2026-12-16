@@ -155,7 +155,8 @@ Everything is matched on the TV; nothing about your browsing leaves it.
 ### Cookie banners (experimental)
 
 **Refuse cookie banners** in Settings, under Stronger ad blocking, is off until you turn it on, and Sofa doesn't
-offer it at first start. It works whether ad blocking is on or not.
+offer it at first start. It works whether ad blocking is on or not. **It is experimental:** with it on, each tab
+uses much more memory, which can make browsing less smooth on low-end TVs.
 
 - **What it does:** when a site asks about cookies, Sofa finds the site's own consent banner and answers "Reject"
   in it, the way you would by hand, including "Settings → turn everything off → Save" where reject isn't on the

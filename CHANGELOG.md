@@ -63,7 +63,8 @@
   by hand, and never accepts. A wall that asks you to accept or pay is hidden, with nothing accepted and nothing
   paid. It knows the common consent tools and many single sites; a banner it doesn't know stays. A short notice
   says "Cookie banner refused" once per page. It works in private browsing too, and a settings backup carries the
-  switch. With the switch off, pages get nothing of it.
+  switch. With the switch off, pages get nothing of it. Experimental: with it on, each tab uses much more memory,
+  which can make browsing less smooth on low-end TVs.
 
 **Fixes**
 
