@@ -111,7 +111,7 @@ More on Sofa Player, 4K and frame rates: [Video](docs/details.md#video).
 
 ## Not there yet
 
-Reader mode, typing from a phone, translations, and user scripts (planned: [docs/user-scripts.md](docs/user-scripts.md)).
+Reader mode, typing from a phone, translations (French first), cookie banners refused by default once that costs less memory, hiding a part of a page with the remote and having Sofa remember it for the site (an element hider), and user scripts (planned: [docs/user-scripts.md](docs/user-scripts.md)).
 
 ## Support Sofa
 
