@@ -15,6 +15,7 @@ import app.sofabrowser.browser.Decoders
 import app.sofabrowser.browser.FrameRate
 import app.sofabrowser.browser.HoldFast
 import app.sofabrowser.browser.RefreshRateMatch
+import app.sofabrowser.browser.ResumeProgress
 import app.sofabrowser.browser.VideoBar
 import app.sofabrowser.browser.VideoInfo
 import app.sofabrowser.browser.VideoRelay
@@ -83,6 +84,7 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
         if (!shown) return
         stopFast()
         takeover.leaveFullscreen()
+        resumeProgress = ResumeProgress()
         VideoRelay.send(s.web, "unwatch")
         refreshMatch.reset()
         fullscreen.removeCallbacks(stillLoadingCheck)
@@ -292,20 +294,19 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
 
     // Fresh each time: Settings may have cleared it meanwhile.
     private val resume get() = resumeStore(activity)
-    private var resumeSavedAt = 0L
+    private var resumeProgress = ResumeProgress()
     private var resumeOffered = false
 
     private fun rememberPosition(st: VideoState) {
         val url = s.web?.url ?: return
-        if (st.duration <= 0) return
-        val now = System.currentTimeMillis()
         val private = s.browser.privateMode
+        if (st.duration <= 0 || private) return
+        val now = System.currentTimeMillis()
         if (!resumeOffered) {
             resumeOffered = true
-            if (!private) resume.offer(url, now)?.takeIf { it > st.position + 30 }?.let(fullscreen.bar::offerResume)
+            resume.offer(url, now)?.takeIf { it > st.position + 30 }?.let(fullscreen.bar::offerResume)
         }
-        if (st.paused || now - resumeSavedAt > 5000) {
-            resumeSavedAt = now
+        if (resumeProgress.shouldSave(url, st, now)) {
             resume.save(url, st.position, st.duration, private, now)
         }
     }
