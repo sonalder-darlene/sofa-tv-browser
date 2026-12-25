@@ -573,7 +573,18 @@ data class VideoState(
     val subtitleTracks: Int = 0, val subtitlesOn: Boolean = false,
     /** The id of the page frame whose video this is; null for Sofa Player's own state. */
     val frame: String? = null,
-)
+) {
+    /** A number key jumps to a tenth of a film. Live streams have no fixed end. */
+    fun numberKeyTarget(keyCode: Int): Double? {
+        if (duration <= 0 || !duration.isFinite()) return null
+        val digit = when (keyCode) {
+            in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> keyCode - KeyEvent.KEYCODE_0
+            in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> keyCode - KeyEvent.KEYCODE_NUMPAD_0
+            else -> return null
+        }
+        return duration / 10 * digit
+    }
+}
 
 /**
  * A frame's main video for "Play in…" and Sofa Player: its address, position in seconds, on-screen area, DRM use,
@@ -817,6 +828,13 @@ class VideoBar(context: Context, private val actions: Actions) : LinearLayout(co
         visibility = GONE
     }
 
+    fun jumpTo(seconds: Double) {
+        scrub.cancelPendingSeek()
+        clearResume()
+        actions.command("seekTo", seconds)
+        show(focusScrub = true)
+    }
+
     fun update(s: VideoState) {
         state = s
         // Once the video reaches the offered place (played or skipped there), there is nothing left to continue.
@@ -879,6 +897,11 @@ class VideoBar(context: Context, private val actions: Actions) : LinearLayout(co
         private val commit = Runnable {
             scrubbing = false
             actions.command("seekTo", target)
+        }
+
+        fun cancelPendingSeek() {
+            removeCallbacks(commit)
+            scrubbing = false
         }
 
         init {

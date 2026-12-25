@@ -155,6 +155,10 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
             return fullscreen.pointer.dispatchKeyEvent(event)
         }
         if (mediaKey(event)) { if (down) bar.show(); return true }
+        state?.numberKeyTarget(event.keyCode)?.let { seconds ->
+            if (down && event.repeatCount == 0) bar.jumpTo(seconds)
+            return true
+        }
         if (ok && okKey(event)) return true
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> {

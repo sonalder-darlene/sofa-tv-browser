@@ -216,6 +216,9 @@ the TV's settings or removing Sofa.
 
 ## Video
 
+- **Jump with the remote:** in fullscreen, press 0 to start over, 5 to jump halfway through a film or 9 to
+  jump to 90%. Each number skips to that tenth of the video. This works with Sofa Player and the site's
+  player when the length is known and the pointer is off.
 - **Sofa Player:** once a video plays fullscreen, Sofa looks for the stream behind it: a video file, or an HLS or
   DASH stream the page loaded. If it can play it, Sofa Player (AndroidX Media3) gets ready out of sight and takes
   over at the same position. It draws on a video layer of its own, so a 4K stream reaches a 4K panel at full
