@@ -103,8 +103,8 @@ class FindBar(context: Context, private val actions: Actions) : LinearLayout(con
     /** Shows the bar with the keyboard up; [voice] shows the mic. */
     fun open(voice: Boolean) {
         mic.visibility = if (voice) VISIBLE else GONE
+        if (!showing) count.text = ""
         visibility = VISIBLE
-        count.text = ""
         field.requestFocus()
         field.selectAll()
         post { context.getSystemService(InputMethodManager::class.java).showSoftInput(field, 0) }

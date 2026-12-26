@@ -14,6 +14,9 @@ Everything Sofa does, what it sends where, and how its blocking and video work. 
   you come back to it. Tabs with the same title show their addresses.
 - **Game pads** (Xbox, PlayStation, 8BitDo and others): the left stick moves the pointer, the right stick scrolls,
   and the buttons work as in a console browser. Settings → Game controller shows them all.
+- **Keyboard shortcuts** while browsing: Ctrl+L opens the address field, Ctrl+T opens a new tab, Ctrl+W closes the
+  current tab, and Ctrl+Tab or Ctrl+Shift+Tab moves through tabs in strip order, wrapping at either end. Ctrl+F finds
+  text in the page and Ctrl+R reloads it. Holding a shortcut runs it once. Fullscreen video keeps its own controls.
 - **TalkBack**: Sofa's own screens work with the TV's screen reader. Buttons, tiles and switches say what they are
   and whether they are on, the PIN and a video's position say their value as it changes, and with TalkBack on,
   pages open without the pointer, so the arrows move between links.

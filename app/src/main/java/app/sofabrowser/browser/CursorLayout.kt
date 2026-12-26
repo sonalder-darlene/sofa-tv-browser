@@ -314,6 +314,7 @@ class CursorLayout(context: Context) : FrameLayout(context) {
         endDrag()
         if (touchDown) touch(MotionEvent.ACTION_CANCEL)
         okHeld = false
+        okRevealOnly = false
         dirX = 0; dirY = 0
         vel.set(0f, 0f)
         aim.set(0f, 0f)

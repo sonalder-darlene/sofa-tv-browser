@@ -31,6 +31,7 @@ import android.widget.TextView
 import android.widget.Toast
 import app.sofabrowser.Prefs
 import app.sofabrowser.R
+import app.sofabrowser.browser.KeyboardShortcuts
 import app.sofabrowser.browser.DownloadCodes
 import app.sofabrowser.browser.UrlInput
 import app.sofabrowser.data.Db
@@ -366,6 +367,9 @@ class SearchActivity : Activity() {
         voiceInput.destroy()
         super.onDestroy()
     }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        KeyboardShortcuts.active.key(event, enabled = false) {} || super.dispatchKeyEvent(event)
 
     // BACK while listening only stops listening (TV remotes send BACK as a key; see the manifest).
     @SuppressLint("GestureBackNavigation")

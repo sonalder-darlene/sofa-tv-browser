@@ -32,6 +32,7 @@ import app.sofabrowser.browser.BrowseAs
 import app.sofabrowser.browser.Browser
 import app.sofabrowser.browser.CursorLayout
 import app.sofabrowser.browser.FullscreenLayer
+import app.sofabrowser.browser.KeyboardShortcuts
 import app.sofabrowser.browser.StreamCopyProvider
 import app.sofabrowser.browser.UrlInput
 import app.sofabrowser.browser.VideoBar
@@ -498,6 +499,8 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
     @SuppressLint("GestureBackNavigation")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) watch.stop()
+        if (KeyboardShortcuts.active.key(event,
+                enabled = fullscreen.visibility != View.VISIBLE && !home.arranging, run = ::keyboardShortcut)) return true
         if (pad.key(event)) return true
         if (fullscreen.visibility == View.VISIBLE) return video.key(event) || super.dispatchKeyEvent(event)
         if (findBar.showing && !homeShown) {
@@ -537,6 +540,23 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
         pad.motion(event) || super.dispatchGenericMotionEvent(event)
+
+    private fun keyboardShortcut(action: KeyboardShortcuts.Action) {
+        cursor.hide()
+        when (action) {
+            KeyboardShortcuts.Action.ADDRESS -> startSearch(voice = false, current = if (homeShown) null else web?.url)
+            KeyboardShortcuts.Action.NEW_TAB -> newTab()
+            KeyboardShortcuts.Action.CLOSE_TAB -> closeTabs(listOf(tabs.current))
+            KeyboardShortcuts.Action.NEXT_TAB, KeyboardShortcuts.Action.PREVIOUS_TAB -> {
+                val list = tabs.list
+                if (list.size < 2) return
+                val step = if (action == KeyboardShortcuts.Action.NEXT_TAB) 1 else -1
+                selectTab(list[(list.indexOf(tabs.current) + step + list.size) % list.size])
+            }
+            KeyboardShortcuts.Action.FIND -> if (!homeShown) openFind()
+            KeyboardShortcuts.Action.RELOAD -> if (!homeShown) browser.reload()
+        }
+    }
 
     private fun backOnHome() {
         if (tabs.current.address != null) { showPage(); return }

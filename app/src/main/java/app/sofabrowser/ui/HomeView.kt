@@ -69,6 +69,7 @@ class HomeView(context: Context, private val listener: Listener) : FrameLayout(c
 
     /** When non-null, the tile being moved with Left/Right; OK or Back drops it. */
     private var moving: SiteCard? = null
+    val arranging: Boolean get() = moving != null
 
     /**
      * The start page's own picture while it is on screen (only ever one), the layer under the rows that draws it, and
