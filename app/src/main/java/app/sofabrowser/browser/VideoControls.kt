@@ -831,6 +831,8 @@ class VideoBar(context: Context, private val actions: Actions) : LinearLayout(co
     fun jumpTo(seconds: Double) {
         scrub.cancelPendingSeek()
         clearResume()
+        // An arrow press can arrive before the player reports the new position.
+        update(state.copy(position = seconds))
         actions.command("seekTo", seconds)
         show(focusScrub = true)
     }
