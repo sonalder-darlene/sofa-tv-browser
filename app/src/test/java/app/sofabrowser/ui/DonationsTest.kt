@@ -18,8 +18,8 @@ class DonationsTest {
 
     @Test
     fun theReadmeShowsEveryAddress() {
-        val readme = File(root, "README.md").readText()
-        Donations.coins.forEach { assertTrue(it.address, readme.contains("\n${it.address}\n")) }
+        val lines = File(root, "README.md").readLines()
+        Donations.coins.forEach { assertTrue(it.address, it.address in lines) }
     }
 
     @Test
