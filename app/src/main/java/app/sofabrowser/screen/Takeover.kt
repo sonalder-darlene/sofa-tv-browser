@@ -216,6 +216,7 @@ class Takeover(private val s: Screen, private val video: VideoSession) {
 
     /** Where the page's video is now: its last report, moved on by the time since when it plays. */
     private fun pageNowMs(): Long? {
+        video.pageSeek.target?.let { return (it * 1000).toLong() }
         val st = video.state ?: return null
         val since = if (st.paused) 0L else ((SystemClock.uptimeMillis() - video.stateAt) * st.rate).toLong()
         return (st.position * 1000).toLong() + since
@@ -231,21 +232,38 @@ class Takeover(private val s: Screen, private val video: VideoSession) {
 
     /**
      * Sofa Player is ready, unseen, at a point ahead of the page's video: it shows when the page's video gets there,
-     * so the picture carries straight on. If the page's video got past it first, Sofa Player moves further ahead,
+     * so the picture carries straight on. If the page passed it or jumped back, Sofa Player gets ready again,
      * still unseen; after a few tries, or when the page's video stopped, it takes over where that is.
      */
-    private fun swapWhenPageArrives() {
+    private fun swapWhenPageArrives(waitedFromMs: Long? = null, lateByMs: Long = 0L) {
         val page = pageNowMs()
         val ahead = page?.let { player.positionMs - it }
         streamLog("Sofa Player ready at ${player.positionMs} ms, page at $page ms")
         val state = video.state
+        // A backward jump can put the page minutes behind the prepared picture. Only wait for the intended lead.
+        val lead = TAKEOVER_LEAD_MS * (catchUps + 1)
         when {
             page == null || player.live -> swapIn(null)
             state?.paused == true -> swapIn(page)
-            ahead!! < -SWAP_SLACK_MS -> if (++catchUps <= MAX_CATCH_UPS) player.catchUp(page + TAKEOVER_LEAD_MS * (catchUps + 1)) else swapIn(page)
+            ahead!! < -SWAP_SLACK_MS - lateByMs || ahead > lead + SWAP_SLACK_MS ->
+                if (++catchUps <= MAX_CATCH_UPS) player.catchUp(page + TAKEOVER_LEAD_MS * (catchUps + 1)) else swapIn(page)
+            waitedFromMs != null && ahead <= SWAP_SLACK_MS -> swapIn(null)
+            // After a short stall, wait only for the remaining gap. Never keep waiting on a stopped page.
+            waitedFromMs != null && page <= waitedFromMs -> swapIn(page)
             else -> {
                 val token = swapToken
-                fullscreen.postDelayed({ if (token == swapToken) swapIn(null) }, (ahead / (state?.rate ?: 1.0)).toLong().coerceAtLeast(0))
+                val seek = video.pageSeek.id
+                val rate = state?.rate ?: 1.0
+                val wait = (ahead / rate).toLong().coerceAtLeast(0)
+                val due = SystemClock.uptimeMillis() + wait
+                // Check for a jump, allowing for playback while the UI thread was late.
+                fullscreen.postDelayed({
+                    if (token == swapToken) {
+                        val late = (SystemClock.uptimeMillis() - due).coerceAtLeast(0)
+                        val jumped = seek != video.pageSeek.id || video.pageSeek.target != null
+                        swapWhenPageArrives(page, if (jumped) 0L else (late * rate).toLong())
+                    }
+                }, wait)
             }
         }
     }

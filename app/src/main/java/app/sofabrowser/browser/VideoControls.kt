@@ -131,7 +131,7 @@ object VideoRelay {
     }
     return best;
   };
-  let watched = null, last = 0, hideStyle = null;
+  let watched = null, last = 0, hideStyle = null, seekId = 0;
   const report = (force) => {
     const v = watched, out = window[L];
     if (!v || !out) return;
@@ -140,7 +140,7 @@ object VideoRelay {
     last = now;
     const tracks = textTracks(v);
     out.postMessage(JSON.stringify({ t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, p: v.paused, r: v.playbackRate,
-      tt: tracks.length, ts: tracks.some((t) => t.mode === 'showing'), w: F }));
+      tt: tracks.length, ts: tracks.some((t) => t.mode === 'showing'), w: F, q: seekId }));
   };
   // Subtitles Sofa can switch: the video's own text tracks. Players that draw subtitles themselves aren't reachable.
   const textTracks = (v) => [...(v.textTracks || [])].filter((t) => t.kind === 'subtitles' || t.kind === 'captions');
@@ -446,6 +446,7 @@ object VideoRelay {
     if (m.cmd === 'unwatch') { unwatch(); forward(m); return; }
     // Addressed to the frame of the watched video (Back from Sofa Player): another frame's own video doesn't take it.
     if (m.fid && m.fid !== F) { forward(m); return; }
+    if (m.q) seekId = m.q;
     const v = pick();
     if (!v) { forward(m); return; }
     switch (m.cmd) {
@@ -454,7 +455,11 @@ object VideoRelay {
       case 'play': endQuiet(); v.play(); break;
       case 'pause': v.pause(); break;
       case 'seekBy': v.currentTime = Math.max(0, Math.min(isFinite(v.duration) ? v.duration : 1e9, v.currentTime + m.v)); break;
-      case 'seekTo': v.currentTime = m.v; break;
+      case 'seekTo':
+        // A paused video may refuse the jump without firing a seeked event.
+        try { v.currentTime = m.v; }
+        finally { if (m.q && v === watched && !v.seeking) report(true); }
+        break;
       case 'rate': v.playbackRate = m.v; break;
       case 'exit': if (document.exitFullscreen) document.exitFullscreen().catch(() => {}); break;
       case 'info': info(v); break;
@@ -525,7 +530,7 @@ object VideoRelay {
                                 it.optBoolean("m"), it.optBoolean("p"), it.optBoolean("l"), it.optDouble("d", 0.0)))
                         }
                         else -> listener.onState(VideoState(o.optDouble("t"), o.optDouble("d"), o.optBoolean("p", true), o.optDouble("r", 1.0),
-                            o.optInt("tt"), o.optBoolean("ts"), o.optString("w").takeIf { it.isNotEmpty() }))
+                            o.optInt("tt"), o.optBoolean("ts"), o.optString("w").takeIf { it.isNotEmpty() }, o.optInt("q")))
                     }
                 }
             }
@@ -533,11 +538,12 @@ object VideoRelay {
     }
 
     /** Sends [cmd] to the page; [frame] addresses one frame's script by the id it reported. */
-    fun send(web: WebView?, cmd: String, value: Double? = null, frame: String? = null) {
+    fun send(web: WebView?, cmd: String, value: Double? = null, frame: String? = null, seekId: Int? = null) {
         val key = keys[web ?: return] ?: return
         val v = value?.let { ",v:$it" } ?: ""
         val f = frame?.let { ",fid:${JSONObject.quote(it)}" } ?: ""
-        web.evaluateJavascript("window.postMessage({k:${JSONObject.quote(key.id)},cmd:'$cmd'$v$f},'*')", null)
+        val q = seekId?.let { ",q:$it" } ?: ""
+        web.evaluateJavascript("window.postMessage({k:${JSONObject.quote(key.id)},cmd:'$cmd'$v$f$q},'*')", null)
     }
 
     /** Asks the frames from [origin] to fetch [url] again as their player did; [Listener.onFetched] gets the answer. */
@@ -573,6 +579,8 @@ data class VideoState(
     val subtitleTracks: Int = 0, val subtitlesOn: Boolean = false,
     /** The id of the page frame whose video this is; null for Sofa Player's own state. */
     val frame: String? = null,
+    /** The last seek command the page had received when it sent this report. */
+    val seekId: Int = 0,
 ) {
     /** A number key jumps to a tenth of a film. Live streams have no fixed end. */
     fun numberKeyTarget(keyCode: Int): Double? {
@@ -583,6 +591,31 @@ data class VideoState(
             else -> return null
         }
         return duration / 10 * digit
+    }
+}
+
+/** A page report can already be on its way when the viewer jumps to a new position. */
+internal class PageSeek {
+    var id = 0
+        private set
+    private var pending: VideoState? = null
+    val target get() = pending?.position
+
+    fun request(video: VideoState, seconds: Double): Int {
+        pending = video.copy(position = seconds)
+        return ++id
+    }
+
+    fun clear() { pending = null }
+
+    fun forBar(report: VideoState): VideoState {
+        val jump = pending ?: return report
+        // The site can clamp or refuse the seek. Its first report after the command wins, even at the old position.
+        if (report.seekId == id || report.frame != jump.frame || report.duration != jump.duration) {
+            clear()
+            return report
+        }
+        return report.copy(position = jump.position)
     }
 }
 
@@ -807,7 +840,7 @@ class VideoBar(context: Context, private val actions: Actions) : LinearLayout(co
         val wasHidden = !showing
         visibility = VISIBLE
         if (wasHidden) draw(state)
-        if (wasHidden || findFocus() == null) {
+        if (focusScrub || wasHidden || findFocus() == null) {
             // FromTouch: leaves touch mode (a touch or mouse may have entered it), where plain requestFocus
             // fails. Posted again because Chromium's fullscreen view grabs focus as it is attached.
             val target = when {

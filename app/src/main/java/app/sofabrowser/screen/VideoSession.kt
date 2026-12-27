@@ -14,6 +14,7 @@ import app.sofabrowser.R
 import app.sofabrowser.browser.Decoders
 import app.sofabrowser.browser.FrameRate
 import app.sofabrowser.browser.HoldFast
+import app.sofabrowser.browser.PageSeek
 import app.sofabrowser.browser.RefreshRateMatch
 import app.sofabrowser.browser.ResumeProgress
 import app.sofabrowser.browser.VideoBar
@@ -45,9 +46,10 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
     /** When the page's video last reported [state]. */
     var stateAt = 0L
         private set
-    /** The page frame of the watched video, so Back from Sofa Player reaches it and not another frame's video. */
-    var watchedFrame: String? = null
-        private set
+    internal val pageSeek = PageSeek()
+    /** Keep the page's frame and duration across Sofa Player, even before the first report on the way back. */
+    private var watchedPage: VideoState? = null
+    val watchedFrame get() = watchedPage?.frame
 
     /** A video plays on the page, in any frame. */
     private var pagePlaying = false
@@ -65,7 +67,8 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
         this.callback = callback
         resumeOffered = false
         state = null
-        watchedFrame = null
+        pageSeek.clear()
+        watchedPage = null
         videoFps = null
         frameTimesSeen = false
         takeover.newFullscreen()
@@ -99,8 +102,15 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
         exit()
     }
 
-    override fun command(cmd: String, value: Double?) =
-        if (takeover.on && cmd in PLAYER_COMMANDS) takeover.player.command(cmd, value) else VideoRelay.send(s.web, cmd, value)
+    override fun command(cmd: String, value: Double?) {
+        if (takeover.on && cmd in PLAYER_COMMANDS) return takeover.player.command(cmd, value)
+        val page = watchedPage
+        if (cmd == "seekTo" && value != null && page?.frame != null) {
+            VideoRelay.send(s.web, cmd, value, page.frame, pageSeek.request(page, value))
+        } else {
+            VideoRelay.send(s.web, cmd, value)
+        }
+    }
 
     override fun usePointer() {
         // Give the page its own controls back while the pointer is used on them.
@@ -115,19 +125,21 @@ class VideoSession(private val s: Screen, private val watch: Watch, private val 
     override fun sitePlayer() = takeover.sitePlayer()
 
     fun onVideoState(state: VideoState) {
-        state.frame?.let { watchedFrame = it }
+        if (state.frame != null) watchedPage = state
         // The page's video is paused while Sofa Player plays; the bar follows the player.
         if (takeover.on) return
+        val forBar = pageSeek.forBar(state)
         takeover.maybeStart(state)
         this.state = state
         stateAt = SystemClock.uptimeMillis()
         fastFollows(state)
-        fullscreen.bar.update(state)
-        rememberPosition(state)
+        fullscreen.bar.update(forBar)
+        if (pageSeek.target == null) rememberPosition(state)
     }
 
     /** Sofa Player, while it shows, reports [state] in place of the page's video. */
     fun playerState(state: VideoState) {
+        pageSeek.clear()
         this.state = state
         fastFollows(state)
         fullscreen.bar.update(state)
