@@ -543,7 +543,7 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
         // An empty tab next to others was a New tab nobody used: Back closes it again.
         if (tabs.list.size > 1) { closeTabs(listOf(tabs.current)); return }
         val now = SystemClock.uptimeMillis()
-        if (now - lastBackOnHome < 2500) finish()
+        if (now - lastBackOnHome < 2500) onExit()
         else Toast.makeText(this, R.string.back_again_to_exit, Toast.LENGTH_SHORT).show()
         lastBackOnHome = now
     }
