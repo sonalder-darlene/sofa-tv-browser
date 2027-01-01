@@ -512,7 +512,7 @@ class MainActivity : Activity(), HomeView.Listener, Browser.Host, CursorLayout.L
         }
         if (homeShown) {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) backOnHome()
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled && !home.putBack()) backOnHome()
                 return true
             }
             return super.dispatchKeyEvent(event)

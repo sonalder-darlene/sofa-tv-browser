@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Fixes**
+
+- **Back while you move a Quick access tile puts it back where it was**, as in the other lists you can reorder.
+  Before, Back showed the page behind the start page, or closed Sofa, and the tile stayed picked up.
+- Going to the TV's home screen while moving a tile, then coming back and pressing Right, no longer closes Sofa.
+
 ## 1.3.3 (2026-12-17)
 
 **Editing bookmarks**

@@ -67,8 +67,10 @@ class HomeView(context: Context, private val listener: Listener) : FrameLayout(c
     private val micButton: LabeledIconButton
     private var tilesRow: LinearLayout? = null
 
-    /** When non-null, the tile being moved with Left/Right; OK or Back drops it. */
+    /** When non-null, the tile being moved with Left/Right; OK puts it down, Back puts it back ([putBack]). */
     private var moving: SiteCard? = null
+    /** The place in [tilesRow] that [moving] was picked up from. */
+    private var movingFrom = 0
 
     /**
      * The start page's own picture while it is on screen (only ever one), the layer under the rows that draws it, and
@@ -237,6 +239,8 @@ class HomeView(context: Context, private val listener: Listener) : FrameLayout(c
         val focusedCard = findFocus() as? SiteCard
         val focusedKey = focusedCard?.key
         val focusedRow = focusedCard?.let { rowOf(it) } ?: -1
+        // The cards are made anew, in the saved order: a tile being moved is put back with them.
+        moving = null
         rows.removeAllViews()
         rows.setPadding(96.px, 24.px, 0, 64.px)
 
@@ -358,9 +362,30 @@ class HomeView(context: Context, private val listener: Listener) : FrameLayout(c
     fun startMoving(site: Site) {
         val card = findCard { it.site?.id == site.id && it.parent === tilesRow } ?: return
         moving = card
+        movingFrom = (card.parent as ViewGroup).indexOfChild(card)
         card.requestFocus()
         card.alpha = 0.75f
         Ui.animateScale(card, 1.12f, true)
+    }
+
+    /** Back while a tile is being moved: it returns to where it was picked up. False when none is being moved. */
+    fun putBack(): Boolean {
+        val card = moving ?: return false
+        tilesRow?.let { moveTo(it, card, movingFrom) }
+        letGo(card)
+        return true
+    }
+
+    private fun moveTo(row: LinearLayout, card: SiteCard, place: Int) {
+        row.removeView(card)
+        row.addView(card, place)
+        card.requestFocus()
+    }
+
+    private fun letGo(card: SiteCard) {
+        moving = null
+        card.alpha = 1f
+        Ui.animateScale(card, 1.04f, false)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -380,16 +405,10 @@ class HomeView(context: Context, private val listener: Listener) : FrameLayout(c
                 val i = row.indexOfChild(card)
                 val j = i + if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
                 // The last child is the "Add site" card, which stays last.
-                if (j in 0 until row.childCount - 1) {
-                    row.removeViewAt(i)
-                    row.addView(card, j)
-                    card.requestFocus()
-                }
+                if (j in 0 until row.childCount - 1) moveTo(row, card, j)
             }
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BACK -> {
-                moving = null
-                card.alpha = 1f
-                Ui.animateScale(card, 1.04f, false)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                letGo(card)
                 db.reorderTiles((0 until row.childCount).mapNotNull { (row.getChildAt(it) as SiteCard).site?.id })
             }
         }
