@@ -17,9 +17,10 @@ import java.net.InetSocketAddress
 class StreamResolverSiteFiltersTest {
 
     private val listedRequested = ArrayList<String>()
+    private val listedCookies = ArrayList<String?>()
     private val listed = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { ex ->
-            synchronized(listedRequested) { listedRequested += ex.requestURI.toString() }
+            synchronized(listedRequested) { listedRequested += ex.requestURI.toString(); listedCookies += ex.requestHeaders.getFirst("Cookie") }
             val bytes = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n".toByteArray()
             ex.sendResponseHeaders(200, bytes.size.toLong())
             ex.responseBody.use { it.write(bytes) }
@@ -29,10 +30,11 @@ class StreamResolverSiteFiltersTest {
     private val listedBase = "http://127.0.0.1:${listed.address.port}"
 
     private val requested = ArrayList<String>()
+    private val cookies = ArrayList<String?>()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { ex ->
             val path = ex.requestURI.toString()
-            synchronized(requested) { requested += path }
+            synchronized(requested) { requested += path; cookies += ex.requestHeaders.getFirst("Cookie") }
             val (code, body) = when (path) {
                 "/redirect" -> { ex.responseHeaders.add("Location", "http://blocked.test/video.mp4"); 302 to "" }
                 "/master-redirect.m3u8" -> { ex.responseHeaders.add("Location", "$listedBase/master.m3u8"); 302 to "" }
@@ -103,6 +105,26 @@ class StreamResolverSiteFiltersTest {
         val e = assertThrows(SiteBlockedException::class.java) { resolver.land("$base/redirect", null, media = true) }
         assertEquals("http://blocked.test/video.mp4", e.url)
         assertEquals(listOf("/redirect"), requested)
+    }
+
+    @Test
+    fun aRequestWithThePagesCookiesIsFollowedToItsEndWithoutGivingThemToAnotherSite() {
+        val withCookies = StreamResolver("ua", { "session=1" }) { false }
+        // The page is on [base]; the redirect leads to another origin.
+        assertEquals("$listedBase/master.m3u8", withCookies.landing("$base/master-redirect.m3u8", "$base/watch", media = false, sitesOn = false))
+        assertEquals(listOf("session=1"), cookies)
+        assertEquals(listOf("/master.m3u8"), listedRequested)
+        assertEquals(listOf<String?>(null), listedCookies)
+    }
+
+    @Test
+    fun aRequestWithoutCookiesIsLeftToThePlayerUnlessASiteFilterIsOn() {
+        assertEquals("$base/hop", resolver.landing("$base/hop", "$base/watch", media = false, sitesOn = false))
+        // Cookies stay with the page's own origin, so a stream elsewhere carries none.
+        val withCookies = StreamResolver("ua", { "session=1" }) { false }
+        assertEquals("$base/hop", withCookies.landing("$base/hop", "http://page.test/", media = false, sitesOn = false))
+        assertEquals(emptyList<String>(), requested)
+        assertEquals("$base/video.mp4", resolver.landing("$base/hop", "$base/watch", media = false, sitesOn = true))
     }
 
     @Test

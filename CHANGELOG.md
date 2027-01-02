@@ -9,6 +9,8 @@
 - Going to the TV's home screen while moving a tile, then coming back and pressing Right, no longer closes Sofa.
 - **Back twice on the start page goes to the TV's home screen**, like the Exit button. Before, Sofa closed onto
   whatever app was open behind it.
+- **Sofa Player keeps a site's cookies to that site.** When a video's address redirected to another site, the page's
+  cookies could go along. Sofa now follows such an address to its end first. With a Site filter on, it already did.
 
 ## 1.3.3 (2026-12-17)
 

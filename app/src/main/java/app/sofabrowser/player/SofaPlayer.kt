@@ -101,8 +101,8 @@ class SofaPlayer(private val context: Context, private val listener: Listener) {
     /**
      * What to play: the page's stream, its frame (for the headers), the master playlist text when one was read, the
      * page's own subtitle files ([PageSubtitles]), and the size of the picture the site's player showed (0 unknown).
-     * [blocked]: addresses Site filters block; [land]: where an address's redirects end, each hop checked
-     * ([StreamResolver.land]), the address itself when no list is on.
+     * [blocked]: addresses Site filters block; [land]: the address to open for one of the
+     * stream's ([StreamResolver.landing]): where its redirects end, when they need checking.
      */
     class Source(val url: String, val kind: StreamResolver.Kind, val frame: String?, val playlist: String?,
                  val userAgent: String, val cookie: (String) -> String?, val media: Boolean,

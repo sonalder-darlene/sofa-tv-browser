@@ -79,7 +79,7 @@ class StreamResolver(private val userAgent: String, private val cookie: (String)
 
     /** At most [max] bytes from the start of the answer, or null when the server refused. */
     private fun fetchBytes(url: String, max: Int, headers: (String) -> Map<String, String>): ByteArray? = runCatching {
-        val c = connect(url, headers)
+        val c = connect(url, headers = headers)
         try {
             if (c.responseCode !in 200..299) { log("refused ${c.responseCode} $url"); return@runCatching null }
             c.inputStream.use { it.readNBytesCompat(max) }
@@ -90,7 +90,7 @@ class StreamResolver(private val userAgent: String, private val cookie: (String)
 
     /** The final address and the text, or null when the server refused or it isn't a short text. */
     private fun fetch(url: String, headers: (String) -> Map<String, String>): Pair<String, String>? = runCatching {
-        val c = connect(url, headers)
+        val c = connect(url, headers = headers)
         try {
             if (c.responseCode !in 200..299) { log("refused ${c.responseCode} ${c.getHeaderField("X-Error-Code").orEmpty()} $url"); return@runCatching null }
             val bytes = c.inputStream.use { it.readNBytesCompat(MAX_BYTES) }
@@ -101,9 +101,9 @@ class StreamResolver(private val userAgent: String, private val cookie: (String)
     }.onFailure { failed(it, url) }.getOrNull()
 
     /** [url] through its redirects, each hop checked by Site filters first and sent [headers] for its own address. */
-    private fun connect(url: String, headers: (String) -> Map<String, String>) = SiteFilteredHttp.open(url, blocked) { c ->
-        c.connectTimeout = TIMEOUT_MS
-        c.readTimeout = TIMEOUT_MS
+    private fun connect(url: String, timeoutMs: Int = TIMEOUT_MS, headers: (String) -> Map<String, String>) = SiteFilteredHttp.open(url, blocked) { c ->
+        c.connectTimeout = timeoutMs
+        c.readTimeout = timeoutMs
         headers(c.url.toString()).forEach { (k, v) -> c.setRequestProperty(k, v) }
     }
 
@@ -146,7 +146,7 @@ class StreamResolver(private val userAgent: String, private val cookie: (String)
      * Throws [SiteBlockedException] for the first hop [blocked] names, an IOException when the walk fails.
      */
     fun land(url: String, frame: String?, media: Boolean): String {
-        val c = connect(url) { hopHeaders(it, frame, media, wantBody = false) }
+        val c = connect(url, PLAYER_TIMEOUT_MS) { hopHeaders(it, frame, media, wantBody = false) }
         try {
             // A one-byte answer read to its end leaves the connection open for the player's own request.
             if (c.responseCode == HttpURLConnection.HTTP_PARTIAL && c.contentLengthLong in 0..1) c.inputStream.use { it.readNBytesCompat(1) }
@@ -155,6 +155,14 @@ class StreamResolver(private val userAgent: String, private val cookie: (String)
             c.disconnect()
         }
     }
+
+    /**
+     * The address Sofa Player opens for [url]: where it leads ([land]) when a Site filter is on ([sitesOn]) or the
+     * request carries the page's cookies, which the player's HTTP source would send along to any site it is redirected
+     * to. Otherwise [url] itself, without the extra request.
+     */
+    fun landing(url: String, frame: String?, media: Boolean, sitesOn: Boolean): String =
+        if (sitesOn || "Cookie" in PageHeaders.forRequest(url, frame, userAgent, cookie, media)) land(url, frame, media) else url
 
     /** [blockedAt]: the first hop Site filters block (nothing more is fetched); else [url] is the last hop. */
     private class Reached(val blockedAt: String?, val url: String, val body: String?)
@@ -196,6 +204,8 @@ class StreamResolver(private val userAgent: String, private val cookie: (String)
     companion object {
         private const val MAX_BYTES = 2 * 1024 * 1024
         private const val TIMEOUT_MS = 5000
+        /** As long as Sofa Player itself waits: a server may make a segment only when it is first asked for. */
+        private const val PLAYER_TIMEOUT_MS = 10_000
         /** An init segment's colr box sits in its first kilobyte or so (Vimeo's whole init is under 1 KB). */
         private const val INIT_BYTES = 4096
         private const val PROBES_AT_ONCE = 4
