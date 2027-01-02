@@ -2,6 +2,28 @@ package app.sofabrowser.browser
 
 import java.security.MessageDigest
 
+/** Both players report twice a second even on pause. Decide before reading the preferences file. */
+internal class ResumeProgress {
+    private var savedAt = 0L
+    private var pausedUrl: String? = null
+    private var position = 0.0
+    private var duration = 0.0
+
+    fun shouldSave(url: String, state: VideoState, now: Long): Boolean {
+        if (state.paused) {
+            if (url == pausedUrl && position == state.position && duration == state.duration) return false
+            pausedUrl = url
+            position = state.position
+            duration = state.duration
+        } else {
+            pausedUrl = null
+            if (now - savedAt <= 5000) return false
+        }
+        savedAt = now
+        return true
+    }
+}
+
 /**
  * Where the user stopped long videos, on this device only, so "Continue from 12:30" can be offered. Pages are
  * keyed by a hash of their address, so the store holds no readable addresses. Rules

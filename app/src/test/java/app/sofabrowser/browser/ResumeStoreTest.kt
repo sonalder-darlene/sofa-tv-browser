@@ -1,6 +1,7 @@
 package app.sofabrowser.browser
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,6 +11,30 @@ class ResumeStoreTest {
     private val storage = HashMap<String, String>()
     private val store = ResumeStore(storage)
     private val day = 24 * 3600 * 1000L
+
+    @Test
+    fun pauseSavesOnceEvenWhenThePlayerKeepsReporting() {
+        val progress = ResumeProgress()
+        val paused = VideoState(750.0, 5400.0, true, 1.0)
+        val writes = (0 until 120).count { progress.shouldSave("film", paused, it * 500L) }
+        assertEquals(1, writes)
+        assertTrue(progress.shouldSave("film", paused.copy(position = 820.0), 60000))
+        assertTrue(progress.shouldSave("film", paused.copy(position = 820.0, duration = 850.0), 60500))
+        assertTrue(progress.shouldSave("other", paused.copy(position = 820.0, duration = 850.0), 61000))
+    }
+
+    @Test
+    fun playbackKeepsItsIntervalAndTheNextPauseSavesImmediately() {
+        val progress = ResumeProgress()
+        val playing = VideoState(750.0, 5400.0, false, 1.0)
+        val paused = playing.copy(paused = true)
+        assertTrue(progress.shouldSave("film", playing, 10000))
+        assertFalse(progress.shouldSave("film", playing, 15000))
+        assertTrue(progress.shouldSave("film", playing, 15500))
+        assertTrue(progress.shouldSave("film", paused, 16000))
+        assertFalse(progress.shouldSave("film", playing, 16500))
+        assertTrue(progress.shouldSave("film", paused, 17000))
+    }
 
     @Test
     fun aLongFilmLeftPartWayIsOfferedAgain() {
