@@ -11,6 +11,9 @@
   whatever app was open behind it.
 - **Sofa Player keeps a site's cookies to that site.** When a video's address redirected to another site, the page's
   cookies could go along. Sofa now follows such an address to its end first. With a Site filter on, it already did.
+- **Refuse cookie banners (experimental) no longer keeps a page reloading.** Some sites load again after a refusal
+  and ask again. After two refusals on the same page within 30 seconds, Sofa leaves that site's banner to you and
+  says so.
 
 ## 1.3.3 (2026-12-17)
 

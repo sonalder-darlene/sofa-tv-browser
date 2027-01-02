@@ -162,8 +162,9 @@ $code
      */
     class Switch internal constructor(
         private val context: Context, private val web: WebView, private val key: PageKey,
-        private val active: () -> Boolean, private val onRefused: (Refused) -> Unit,
+        private val active: () -> Boolean, private val onLoop: () -> Unit, private val onRefused: (Refused) -> Unit,
     ) {
+        private val loops = ReloadLoopGuard()
         private var script: ScriptHandler? = null
 
         /** Puts refusal in, or takes it out of, the pages this WebView loads from now on (not the one on screen). */
@@ -171,7 +172,7 @@ $code
         fun set(on: Boolean) {
             if (on == (script != null)) return
             if (on) {
-                listen(context, web, key, active, onRefused)
+                listen(context, web, key, active, loops, onLoop, onRefused)
                 script = WebViews.documentStartScript(web, script(context, key))
                     ?: run { WebViewCompat.removeWebMessageListener(web, key.consent); return }
                 // Read the rules ahead of the first page, now that they will be needed.
@@ -187,11 +188,12 @@ $code
     /**
      * Banner refusal for [web], switched on at once if [active] says so; null where WebView can't run it. [active] is
      * asked again when a frame starts, so a page loaded before the setting was turned off is told to stay idle.
-     * [onRefused] hears of each banner refused or hidden, on the main thread.
+     * [onRefused] hears of each banner refused or hidden, [onLoop] of a site now left alone because it loads again after
+     * each refusal ([ReloadLoopGuard]); both on the main thread.
      */
-    fun attach(context: Context, web: WebView, key: PageKey, active: () -> Boolean, onRefused: (Refused) -> Unit): Switch? {
+    fun attach(context: Context, web: WebView, key: PageKey, active: () -> Boolean, onLoop: () -> Unit, onRefused: (Refused) -> Unit): Switch? {
         if (!supported) return null
-        return Switch(context, web, key, active, onRefused).apply { set(active()) }
+        return Switch(context, web, key, active, onLoop, onRefused).apply { set(active()) }
     }
 
     /** This TV's WebView can run it: it needs scripts at document start and a message channel. */
@@ -200,7 +202,8 @@ $code
             WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
 
     @SuppressLint("RequiresFeature") // checked in attach
-    private fun listen(context: Context, web: WebView, key: PageKey, active: () -> Boolean, onRefused: (Refused) -> Unit) {
+    private fun listen(context: Context, web: WebView, key: PageKey, active: () -> Boolean, loops: ReloadLoopGuard,
+                       onLoop: () -> Unit, onRefused: (Refused) -> Unit) {
         val main = Handler(Looper.getMainLooper())
         WebViewCompat.addWebMessageListener(web, key.consent, setOf("*")) { _, message, origin, isMainFrame, reply ->
             runCatching {
@@ -208,8 +211,9 @@ $code
                 val url = frameUrl(m.optString("url"), origin.toString())
                 when (m.optString("type")) {
                     "init" -> {
-                        if (!active()) { reply.postMessage(initResp(enabled = false, isMainFrame, null)); return@runCatching }
                         val asked = SystemClock.elapsedRealtime()
+                        if (active() && isMainFrame && loops.pageStarted(url, asked)) { debug("loop on ${Uri.parse(url).host}"); onLoop() }
+                        if (!active() || loops.stopped) { reply.postMessage(initResp(enabled = false, isMainFrame, null)); return@runCatching }
                         Rules.get(context) { rules ->
                             val payload = rules?.forFrame(url, isMainFrame)
                             // A page also gets the selectors its watcher looks for (see ConsentRules.forFrame).
@@ -240,14 +244,17 @@ $code
                     "sofaWatched" -> debug("watched ${Uri.parse(url).host}: ${m.optInt("looks")} looks, ${m.optInt("ms")} ms")
                     // The engine runs its page-side helpers itself (isMainWorld); Sofa runs no code for a page.
                     "eval" -> reply.postMessage(JSONObject().put("type", "evalResp").put("id", m.optString("id")).put("result", false).toString())
-                    "cmpDetected", "popupFound", "optOutResult", "selfTestResult" ->
+                    "cmpDetected", "popupFound", "optOutResult", "selfTestResult" -> {
+                        if (m.optString("type") == "popupFound") loops.bannerFound(SystemClock.elapsedRealtime())
                         debug("${m.optString("type")} ${m.optString("cmp")} ${if (m.has("result")) m.optBoolean("result") else ""} " +
                             "in ${if (isMainFrame) "page" else "frame"} ${Uri.parse(url).host}")
+                    }
                     "autoconsentDone" -> {
                         val done = Refused(Uri.parse(url).host.orEmpty(), m.optString("cmp"), isMainFrame,
                             m.optBoolean("isCosmetic"), m.optLong("duration"))
                         debug("done ${done.cmp} cosmetic=${done.hiddenOnly} ${done.millis} ms clicks=${m.optInt("totalClicks")} " +
                             "in ${if (isMainFrame) "page" else "frame"} ${done.host}")
+                        if (done.hiddenOnly) loops.onlyHidden()
                         onRefused(done)
                     }
                     "optInResult" -> debug("unexpected optInResult ${m.optString("cmp")}")

@@ -80,6 +80,8 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
         fun onRedirectBlocked()
         /** A cookie banner on the page was refused for the user (or, with [hiddenOnly], could only be hidden). */
         fun onCookieBannerRefused(hiddenOnly: Boolean)
+        /** The page loads again each time its cookie banner is refused: the banner is now left to the user. */
+        fun onCookieBannerLoop()
         /**
          * A Site filters [list] blocks the site at [url]. With [replaced], an empty page took its place in the history;
          * otherwise the navigation was stopped and the page before stays.
@@ -201,7 +203,7 @@ class Browser(private val context: Context, private val prefs: Prefs, private va
             host.onPopupBlocked(url.takeIf(::isWebUrl))
         }
         // Off by default (experimental): then pages get none of it. Settings switches it for the pages loaded after.
-        consent = ConsentRefusal.attach(context, view, key, active = { prefs.refuseCookieBanners }) { done ->
+        consent = ConsentRefusal.attach(context, view, key, active = { prefs.refuseCookieBanners }, onLoop = { host.onCookieBannerLoop() }) { done ->
             // One notice per page, however many frames had a banner.
             if (!bannerNoticed) { bannerNoticed = true; host.onCookieBannerRefused(done.hiddenOnly) }
         }

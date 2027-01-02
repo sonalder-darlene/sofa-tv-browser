@@ -168,6 +168,8 @@ uses much more memory, which can make browsing less smooth on low-end TVs.
   notice then says "Cookie banner hidden". The wall comes back on the site's next visit.
 - **What it doesn't do:** a banner its rules don't know stays where it is. It logs into nothing. A site asks
   again when its own cookie runs out, after "Clear browsing data on exit", and in each private browsing session.
+- **A site that keeps asking:** some sites load again after a refusal and show the banner again. After two refusals
+  on the same page within 30 seconds, Sofa stops answering on that site in that tab, says so, and leaves the banner to you.
 - **How:** the rules and the engine are DuckDuckGo's autoconsent (MPL-2.0), bundled with Sofa and run on the TV.
   Nothing is downloaded for it and nothing it sees leaves the TV. Each page first gets the few rules that apply
   to every page and its site's own, then the rules for the consent tools whose elements it actually has.
